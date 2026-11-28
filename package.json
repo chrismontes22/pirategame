@@ -1,0 +1,14 @@
+{
+  "name": "pirate-invasion",
+  "version": "1.0.0",
+  "description": "Pirate Invasion: Cursed Tides — a horde-survival action game for the browser",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js --open",
+    "serve": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

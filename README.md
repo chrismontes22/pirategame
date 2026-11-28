@@ -1,0 +1,117 @@
+# Pirate Invasion: Cursed Tides
+
+An original horde-survival action game in the "survivors-like" genre, set on a chain of cursed pirate islands.
+You move; your weapons fire on their own. Collect gems to level up, build a loadout of up to six weapons and
+six items, evolve weapons into stronger forms, and survive 12 minutes until the stage's master arrives.
+
+Everything (art, music, sound) is generated procedurally in code. There are no asset files and no dependencies.
+
+## Running the game
+
+The game is plain JavaScript ES modules, which browsers only load over HTTP, so it comes with a tiny local server.
+
+- **Windows:** double-click `Play.bat`
+- **Any OS:** `npm start` (or `node server.js --open`), then open http://localhost:5173
+
+Requires [Node.js](https://nodejs.org) 18+ and a modern Chromium or Firefox browser.
+
+## Controls
+
+| Action | Keyboard | Mouse | Controller |
+|---|---|---|---|
+| Move | WASD / Arrows | Hold left button | Left stick |
+| Aim (optional) | — | Cursor | Right stick |
+| Dash (invulnerable) | Shift | Right click | A / LB |
+| Signature ability | Space / E | Middle click | RB / RT / X |
+| Build & stats | Tab | — | Back / View |
+| Pause | Esc / P | — | Start |
+| Menus | Arrows + Enter, Esc to go back | Click | D-pad / stick + A, B to go back |
+| Level-up reroll / skip | R / F (1–4 picks a card) | Click | X / Y |
+
+When you're not aiming manually, aimed weapons swing or fire at the nearest enemy, so the game plays fine with only a keyboard or a controller.
+
+## Features
+
+- **7 heroes**, each with a starting weapon, stat perks and a unique charged **signature ability**
+  (Rallying Cry, Powder Keg, Deadeye, Tidal Surge, Squawk Storm, Spectral Form, Anchor Drop).
+- **12 weapons, each with 8 levels, plus 12 evolutions.** Max a weapon and hold its paired item to evolve it.
+- **12 passive items**, and level-ups that offer 3–4 choices with reroll, skip and banish.
+- **3 stages** (Shipwreck Shores, Fogbound Cove, Molten Caldera), each with its own enemies, mid-boss, final boss,
+  terrain, weather and music. Shores goes from afternoon to dusk over the run.
+- **19 enemy types** with distinct behaviours: chargers, ranged casters, exploders, splitters, healers, pulsing
+  jellies and fleeing treasure crabs. Elites drop treasure chests.
+- **6 bosses** with telegraphed attack patterns (charges, slams with shockwaves, bullet spirals, barrages,
+  teleports, summons, kraken tentacles) and an enrage phase.
+- **Random map events:** shrines with temporary blessings, buried treasure to dig up, cannon barrages, volcanic
+  eruptions, the Gilded Crab and the Blood Moon.
+- **Dash** with i-frames, **kill combo** with an XP bonus and milestone rewards, and **pickups** (magnet, bomb,
+  freeze, food, ability charge, gold, chests).
+- **Meta progression:** gold, a permanent upgrade shop (The Armory), hero unlocks, 27 achievements, a
+  Captain's Log (weapons and evolution recipes, items, bestiary, records), Endless mode and Cursed difficulty.
+- **A physical map:** every stage is a GPU-painted landscape (WebGL2 shader, deterministic noise) whose
+  shorelines, bogs and lava are *real*: deep water, bog pools and lava block you, shallows slow you down and
+  you wade through them, and rocks, wrecks, palms, tombs, crypts, basalt columns and braziers are solid props
+  drawn in depth order with the creatures. Crabs, drowned sailors, sirens and marlin knights swim; magma imps
+  wade through lava; spirits and gulls fly over everything. Walkers slide along shores and around obstacles.
+- **Weighty combat feedback:** every creature has a material (flesh, rot, shell, bone, spirit, stone, magma,
+  metal...) that decides its blood or ichor, debris, ground stains and hit/kill sounds. Blows make enemies
+  recoil and flash, crits and heavy kills briefly freeze the action (hit-stop), debris arcs and bounces,
+  stains linger on the ground and slain creatures topple over (spirits dissolve upward).
+- **Presentation:** grounded, painterly art direction (realistic proportions, no ink outlines, muted palette),
+  dynamic lighting with glowing emissives, a cinematic post-processing pass (bloom, filmic grade, film
+  grain, hurt fringing), weather, and full controller and mouse support with rumble.
+- **Score and sound:** a dark orchestral-folk score (strings, low brass, choir, taiko, fiddle and hurdy-gurdy)
+  synthesised and rendered offline in the background at startup, with an intensity layer that rises with the
+  fight; layered, physical sound effects (impact transient, body thump, material texture) for every hit and kill.
+  The title music fades in a few seconds after the page loads, once its first render finishes.
+
+## Code layout
+
+```
+index.html, styles.css      page shell and the UI skin
+server.js, Play.bat         zero-dependency local server / launcher
+src/
+  main.js                   entry point
+  config.js                 engine constants, XP curve
+  core/                     platform layer: input (kb/mouse/gamepad), audio engine (audio.js; music.js, sfx.js,
+                            instruments.js, audioKit.js), storage, math, noise, spatial hash, events
+  data/                     pure game data: characters, weapons, passives, enemies, stages, shop, achievements, abilities,
+                            materials (what each creature is made of)
+  game/                     simulation
+    Game.js                 app state machine, main loop, run flow
+    World.js                one run: entities, combat, drops, rendering order
+    Player.js, Enemy.js     actors; behaviors.js and bosses.js hold the AI
+    TerrainMap.js           the physical map: liquid field, solid props, collision and spawn helpers
+    terrainDefs.js          per-stage terrain numbers and creature movement modes (walk/swim/lava/fly)
+    weapons/                weapon base class plus behaviour classes grouped by family
+    projectiles.js          player projectiles, damage zones, enemy shots
+    hazards.js              telegraphs, shockwaves, lava pools
+    Spawner.js, MapEvents.js  wave director and random events
+    upgrades.js, abilities.js, stats.js, achievements.js, Pickup.js, MenuBackdrop.js
+  render/                   renderer, camera, texture atlas, sprites and procedural art, lighting, particles, effects
+    terrainGL.js            WebGL2 terrain baker (GLSL port of core/noise.js, so visuals match collisions)
+    background.js           chunked ground, animated liquids, shoreline wash, props and canopies
+    terrain.js, props.js    per-stage ground decor, canopy sprites and standing props
+    post.js                 cinematic post-processing overlay (falls back to plain 2D if WebGL2 is missing)
+  ui/                       DOM UI: UI manager, focus navigation (gamepad and keyboard), HUD, widgets, screens/
+  debug/autotest.js         development bot and smoke tests (only loaded with ?autotest)
+```
+
+Balance lives in `src/data/`. Adding a weapon means a data entry plus, if it needs new behaviour, a class in
+`src/game/weapons/` registered in `weapons/index.js`.
+
+### Development smoke test
+
+`index.html?autotest&t=120&god&speed=8` starts a run driven by a simple bot that fast-forwards the simulation and
+prints a JSON report (errors, level, kills, damage per weapon) in the corner. Useful parameters:
+`char=`, `stage=`, `give=cannon,lightning`, `evo`, `passives`, `start=<seconds>`, `boss=<id>`, `bosshp=<mult>`,
+and `menu&screen=shop|codex|ach|settings|chars|stages`.
+
+Other development pages: `src/debug/gallery.html` renders every hero and creature large (`scale=`, `bg=`,
+`only=`, `frame=`), and `src/debug/terrain.html?stage=shores&debug` previews a stage's terrain and checks that the
+shader and the collision field agree. Add `nopost` to any game URL to bypass post-processing.
+
+The terrain shader needs WebGL2 (every current desktop browser); without it the game falls back to a simpler
+CPU-painted ground and no post-processing. *Settings → Video* can turn off post-processing and hit-stop.
+
+Save data is stored in `localStorage`. Use *Settings → Reset All Progress* to start over.

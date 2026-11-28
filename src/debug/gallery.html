@@ -1,0 +1,38 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Art gallery</title>
+<style>body{margin:0;background:#2a2620;color:#ddd;font:12px sans-serif}canvas{display:block}</style></head>
+<body><canvas id="c"></canvas>
+<script type="module">
+// Development art gallery: renders every hero and creature large, on light and dark ground.
+// Open /src/debug/gallery.html  (?scale=3&bg=sand|grass|dark&only=crab,swab&frame=0)
+import { drawCharacter } from '../render/characterArt.js';
+import { ENEMY_ART } from '../render/enemyArt.js';
+import { CHARACTERS, CHARACTER_ORDER } from '../data/characters.js';
+const q = new URLSearchParams(location.search);
+const S = Number(q.get('scale') || 2.6);
+const bgs = { sand: '#b9a27a', grass: '#56633f', dark: '#23262b', mid: '#6b6458' };
+const bg = bgs[q.get('bg') || 'mid'];
+const only = (q.get('only') || '').split(',').filter(Boolean);
+const frame = Number(q.get('frame') || 0);
+const c = document.getElementById('c'), g = c.getContext('2d');
+const W = innerWidth, H = innerHeight; c.width = W; c.height = H;
+g.fillStyle = bg; g.fillRect(0, 0, W, H);
+let x = 20, y = 20, rowH = 0;
+function place(w, h, draw, label) {
+  if (x + w > W - 10) { x = 20; y += rowH + 22; rowH = 0; }
+  g.save(); g.translate(x, y); draw(); g.restore();
+  g.fillStyle = '#ddd'; g.fillText(label, x, y + h + 12);
+  x += w + 16; rowH = Math.max(rowH, h);
+}
+const heroes = q.has('enemies') ? [] : CHARACTER_ORDER.filter(id => !only.length || only.includes(id));
+for (const id of heroes) {
+  const w = 54 * S, h = 60 * S;
+  place(w, h, () => { g.translate(w / 2, h * 0.62); g.scale(S, S); drawCharacter(g, CHARACTERS[id].look, { t: 0.3, walk: frame * 0.8, moving: frame > 0, aim: 0 }); }, id);
+}
+const ids = q.has('heroes') ? [] : Object.keys(ENEMY_ART).filter(id => !only.length || only.includes(id));
+for (const id of ids) {
+  const a = ENEMY_ART[id], sc = a.size > 100 ? S * 0.6 : S, w = a.size * sc, h = a.size * sc;
+  place(w, h, () => { g.translate(w / 2, h / 2); g.scale(sc, sc); a.draw(g, frame % (a.frames || 1)); }, id);
+}
+document.title = 'ready';
+</script></body></html>

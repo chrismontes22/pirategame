@@ -1,0 +1,60 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Terrain preview</title>
+<style>body{margin:0;background:#111;color:#ccc;font:12px monospace}canvas{display:block}#log{position:fixed;left:4px;bottom:4px;background:#000a;padding:4px;white-space:pre}</style></head>
+<body><canvas id="c"></canvas><div id="log"></div>
+<script type="module">
+// Development terrain preview: ?stage=shores|cove|caldera&seed=123&x=0&y=0&zoom=1&debug (classification + CPU check)
+import { renderChunk, makeTile, available } from '../render/terrainGL.js';
+import * as TGL from '../render/terrainGL.js';
+import { TerrainMap } from '../game/TerrainMap.js';
+import { TERRAIN_DEFS, STAGE_INDEX } from '../game/terrainDefs.js';
+const q = new URLSearchParams(location.search);
+const stage = q.get('stage') || 'shores', seed = Number(q.get('seed') || 1234);
+const cx0 = Number(q.get('x') || 0), cy0 = Number(q.get('y') || 0), zoom = Number(q.get('zoom') || 1);
+const debug = q.has('debug');
+const map = new TerrainMap(stage, seed), D = TERRAIN_DEFS[stage];
+const c = document.getElementById('c'), g = c.getContext('2d');
+c.width = innerWidth; c.height = innerHeight;
+const W = c.width / zoom, H = c.height / zoom;
+const x0 = cx0 - W / 2, y0 = cy0 - H / 2;
+const th = stage === 'caldera' ? [D.blockAt, D.shore, D.hot, 0] : stage === 'cove' ? [D.blockAt, D.shore, D.pathWidth, 0] : [D.blockAt, D.shore, 0, 0];
+const log = [];
+if (!available()) { document.getElementById('log').textContent = 'ERR ' + TGL.lastError; throw new Error('gl'); }
+const t0 = performance.now();
+// liquid underlay
+const tile = makeTile(stage === 'caldera' ? 2 : stage === 'cove' ? 1 : 0, 512);
+if (tile) { g.save(); g.scale(zoom, zoom); g.translate(-x0, -y0); const pat = g.createPattern(tile, 'repeat'); pat.setTransform(new DOMMatrix().translate(0,0).scale(0.5)); g.fillStyle = pat; g.fillRect(x0, y0, W, H); g.restore(); }
+if (stage === 'caldera') { const t2 = makeTile(3, 512); g.save(); g.scale(zoom, zoom); g.translate(-x0, -y0); const pat = g.createPattern(t2, 'repeat'); pat.setTransform(new DOMMatrix().scale(0.62)); g.fillStyle = pat; g.fillRect(x0, y0, W, H); g.restore(); }
+const S = 512, RES = 1.25, px = S * RES;
+let n = 0;
+for (let cy = Math.floor(y0 / S); cy <= Math.floor((y0 + H) / S); cy++) for (let cx = Math.floor(x0 / S); cx <= Math.floor((x0 + W) / S); cx++) {
+  const r = renderChunk({ stage: STAGE_INDEX[stage], x0: cx * S, y0: cy * S, size: S, px, seed, pass: 0, th, debug });
+  if (!r) { log.push('GL unavailable'); break; }
+  g.drawImage(r.canvas, r.sx, r.sy, r.w, r.h, (cx * S - x0) * zoom, (cy * S - y0) * zoom, S * zoom, S * zoom);
+  if (q.has('emis') && stage === 'caldera') {
+    const e = renderChunk({ stage: 2, x0: cx * S, y0: cy * S, size: S, px: px / 2, seed, pass: 1, th });
+    g.globalCompositeOperation = 'lighter';
+    g.drawImage(e.canvas, e.sx, e.sy, e.w, e.h, (cx * S - x0) * zoom, (cy * S - y0) * zoom, S * zoom, S * zoom);
+    g.globalCompositeOperation = 'source-over';
+  }
+  n++;
+}
+log.push('chunks ' + n + ' in ' + (performance.now() - t0).toFixed(0) + ' ms');
+if (debug) {
+  // CPU classification dots: white = CPU says blocked, black = CPU says open. Mismatch shows as a dot on the wrong colour.
+  let mism = 0, tot = 0;
+  for (let y = y0; y < y0 + H; y += 6) for (let x = x0; x < x0 + W; x += 6) {
+    const blocked = map.solid(x, y) < 0;
+    const exact = map.fieldExact(x, y);
+    const eb = stage === 'caldera' ? exact > D.blockAt : exact < D.blockAt;
+    if (blocked !== eb) mism++;
+    tot++;
+    if (Math.abs(map.solid(x, y)) < 0.004) { g.fillStyle = blocked ? '#fff' : '#000'; g.fillRect((x - x0) * zoom - 1, (y - y0) * zoom - 1, 2, 2); }
+  }
+  log.push('grid vs exact mismatches: ' + mism + ' / ' + tot);
+}
+const st = map.findStart();
+g.strokeStyle = '#ff0'; g.lineWidth = 2; g.beginPath(); g.arc((st.x - x0) * zoom, (st.y - y0) * zoom, 14 * zoom, 0, 7); g.stroke();
+log.push('start ' + st.x.toFixed(0) + ',' + st.y.toFixed(0));
+document.getElementById('log').textContent = log.join('\n');
+</script></body></html>
