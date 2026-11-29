@@ -346,16 +346,32 @@ export class World {
     if (source && source.trackDamage) source.trackDamage(dealt);
     if (!o.noKnock && o.knock && (o.kx || o.ky)) e.knockback(o.kx, o.ky, o.knock * 140);
     if (this.texts.enabled && !e.isProp && this.camera.inView(e.x, e.y, 20)) {
-      if (crit) this.texts.add(e.x, e.y - e.radius - 8, Math.round(amount) + '!', { color: '#f2c46a', size: 19, pop: 0.6, life: 0.8 });
-      else this.texts.add(e.x, e.y - e.radius - 6, Math.round(amount), { color: o.color || '#e9e3d6', size: 13, pop: 0.25 });
+      if (crit) {
+        this.texts.add(e.x, e.y - e.radius - 10, Math.round(amount) + '!', { color: '#ffe248', size: 24, pop: 1.0, life: 0.9, outline: 'rgba(10,6,14,0.96)' });
+        this.texts.add(e.x + rand(-10, 10), e.y - e.radius - 30, 'CRIT!', { color: '#ff8a2a', size: 14, pop: 0.8, life: 0.65, vy: -70, outline: 'rgba(10,6,14,0.96)' });
+        this.game.ui.hud.log?.(`Dealt ${Math.round(amount)} Damage — Critical Hit!`, 'crit');
+      } else {
+        this.texts.add(e.x, e.y - e.radius - 6, Math.round(amount), { color: o.color || '#fffaf0', size: 16, pop: 0.45, outline: 'rgba(10,6,14,0.95)' });
+      }
     }
     const mat = materialOf(e.def), wet = e.wade > 0.3 && !e.flying;
-    const power = 0.35 + Math.min(1.3, amount / 45);
+    const power = 0.45 + Math.min(1.4, amount / 40);
     if (!o.quiet) {
       this.fx.impact(e.x, e.y - e.radius * 0.6, ang, mat, power, crit, wet);
-      this.sound(crit ? 'hitCrit' : mat.hit, 'hit', { volume: crit ? 0.6 : 0.45, pan: this.panOf(e.x) });
-      if (crit && !e.isProp) { this.hitstop(e.boss ? 0.045 : 0.03); this.camera.kick(e.hitDx * 2.5, e.hitDy * 2.5); }
-    } else if (Math.random() < 0.3) this.fx.impact(e.x, e.y - e.radius * 0.6, ang, mat, power * 0.6, false, wet);
+      this.sound(crit ? 'hitCrit' : mat.hit, 'hit', { volume: crit ? 0.85 : 0.68, pan: this.panOf(e.x) });
+      if (crit && !e.isProp) {
+        this.hitstop(e.boss ? 0.048 : 0.032);
+        this.camera.kick(e.hitDx * 3.5, e.hitDy * 3.5);
+        this.camera.punchZoom(0.015);
+        this.flashLight(e.x, e.y, 130, '#ffe058', 0.14);
+      } else if (!e.isProp) {
+        this.camera.kick(e.hitDx * 1.1, e.hitDy * 1.1);
+      }
+    } else {
+      if (Math.random() < 0.45) this.fx.impact(e.x, e.y - e.radius * 0.6, ang, mat, power * 0.75, crit, wet);
+      // still give tactile hit audio on AOE weapons (rate-limited inside AudioEngine)
+      if (!e.isProp) this.sound(crit ? 'hitCrit' : mat.hit, 'hit', { volume: crit ? 0.62 : 0.38, pan: this.panOf(e.x) });
+    }
     if (e.hp <= 0) this.killEnemy(e, source);
     return dealt;
   }
@@ -391,9 +407,14 @@ export class World {
     const mat = materialOf(def), ang = e.hitT > 0 ? Math.atan2(e.hitDy, e.hitDx) : undefined, wet = e.wade > 0.3 && !e.flying;
     this.fx.kill(e, mat, big, ang, wet);
     this.addCorpse(e, mat, big);
-    this.sound(mat.kill, 'enemyDie', { volume: big ? 0.7 : 0.4, pan: this.panOf(e.x) });
-    if (big) { this.audio.play('eliteDie', { volume: 0.7 }); this.shake(e.boss ? 0.6 : 0.18); this.hitstop(e.boss ? 0.12 : 0.07); }
-    else if (def.heavy) this.hitstop(0.03);
+    this.sound(mat.kill, 'enemyDie', { volume: big ? 0.88 : 0.58, pan: this.panOf(e.x) });
+    if (big) {
+      this.audio.play('eliteDie', { volume: 0.88 });
+      this.shake(e.boss ? 0.65 : 0.22);
+      this.camera.punchZoom(e.boss ? 0.05 : 0.022);
+      this.hitstop(e.boss ? 0.12 : 0.07);
+      this.game.ui.hud.log?.(`Slain ${e.def.name}!`, 'elite');
+    } else if (def.heavy) this.hitstop(0.03);
 
     if (e.xp > 0 && !e.noXp) this.dropGem(e.x, e.y, e.xp * this.stage.xpMult);
     if (!e.boss && !e.elite) this.rollDrop(e.x, e.y);
@@ -525,7 +546,13 @@ export class World {
         const n = p.addXp(pk.value * p.stats.growth * this.xpEventMult * bonus);
         this.audio.play('gem', { volume: 0.4 });
         if (Math.random() < 0.5) this.fx.pickup(pk.x, pk.y, pk.glowColor);
-        if (n > 0) { this.pendingLevelUps += n; this.fx.levelUp(p.x, p.y); this.audio.play('levelUp'); }
+        if (n > 0) {
+          this.pendingLevelUps += n;
+          this.fx.levelUp(p.x, p.y);
+          this.texts.add(p.x, p.y - 46, 'LEVEL UP!', { color: '#ffe458', size: 22, pop: 1.0, life: 1.2, always: true, important: true });
+          this.game.ui.hud.log?.(`Level Up! Reached LV ${p.level}`, 'gold');
+          this.audio.play('levelUp');
+        }
         break;
       }
       case 'coin': case 'bigCoin':
@@ -553,7 +580,10 @@ export class World {
   addGold(amount) {
     const g = amount * this.player.stats.greed * this.stage.goldMult * (this.opts.cursed ? 1.5 : 1);
     this.stats.gold += g;
-    if (g >= 5) this.texts.add(this.player.x, this.player.y - 40, '+' + Math.round(g), { color: '#ffd24a', size: 15, always: true });
+    if (g >= 3) {
+      this.texts.add(this.player.x, this.player.y - 42, '+' + Math.round(g) + 'G', { color: '#ffe048', size: 16, always: true });
+      this.game.ui.hud.log?.(`You gained ${Math.round(g)} Gold`, 'gold');
+    }
   }
 
   magnetAll() { for (const pk of this.pickups) if (pk.type === 'gem' || pk.type === 'coin') pk.magnetize(250); }
@@ -687,7 +717,7 @@ export class World {
     ctx.globalCompositeOperation = 'lighter';
     this.background.drawEmissive(ctx, cam, t);
     ctx.globalCompositeOperation = 'lighter';
-    for (const e of actors) if (e !== p && (e.elite || e.boss || e.state.telegraphGlow || e.state.armed)) e.drawEmissive(ctx, t);
+    for (const e of actors) if (e !== p && (e.elite || e.boss || e.def.undead || e.ghostly || e.state.telegraphGlow || e.state.armed)) e.drawEmissive(ctx, t);
     for (const pk of this.pickups) if (!pk.dead && cam.inView(pk.x, pk.y, 40)) pk.drawEmissive(ctx);
     for (const s of this.enemyShots) if (cam.inView(s.x, s.y, 20)) s.drawEmissive(ctx);
     this.events.drawEmissive(ctx);
@@ -716,8 +746,9 @@ export class World {
 
   collectLights(t) {
     const L = this.lighting, p = this.player, cam = this.camera;
-    L.add(p.x, p.y - 10, 320, '#ffd8a8', 0.85);
-    L.add(p.x, p.y - 10, 140, '#fff4e0', 0.6);
+    // rich warm lantern pool around the captain so they always command focus
+    L.add(p.x, p.y - 10, 380, '#ffca78', 0.95);
+    L.add(p.x, p.y - 10, 175, '#fff4dc', 0.72);
     this.background.addLights(L, cam, t);
     for (const w of p.weapons) w.addLights(L);
     for (const w of this.tempWeapons) w.addLights(L);

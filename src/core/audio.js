@@ -23,19 +23,23 @@ import { SFX, SFX_ALIASES, SFX_PRIORITY, renderSfx } from './sfx.js';
 import { renderTrack, TRACK_IDS } from './music.js';
 import { impulse, clamp, smooth } from './audioKit.js';
 
-const DEFAULT_VOLUMES = { master: 0.8, music: 0.6, sfx: 0.8 };
-const VOICE_CAP = [24, 32, 40];   // max live sfx voices allowed for priority 0 (spammy) / 1 (normal) / 2 (important)
-const DEFAULT_GAP_MS = 30;        // minimum retrigger interval when a sound doesn't specify one
-const CROSSFADE_S = 1.5;
-const GEM_WINDOW_MS = 350;        // 'gem' plays closer than this continue the rising streak
-const GEM_SCALE = [0, 2, 4, 7, 9];  // the streak climbs a pentatonic scale...
-const GEM_MAX_STEPS = 8;          // ...and wraps back to the root after this many steps
+const DEFAULT_VOLUMES = { master: 0.85, music: 0.68, sfx: 0.88 };
+const VOICE_CAP = [28, 36, 44];   // max live sfx voices allowed for priority 0 (spammy) / 1 (normal) / 2 (important)
+const DEFAULT_GAP_MS = 26;        // minimum retrigger interval when a sound doesn't specify one
+const CROSSFADE_S = 1.2;
+const GEM_WINDOW_MS = 480;        // 'gem' plays closer than this continue the rising streak
+const GEM_SCALE = [0, 2, 4, 7, 9];  // the streak climbs a sparkling major pentatonic scale...
+const GEM_MAX_STEPS = 15;         // ...soaring 3 full octaves for vacuuming dopamine!
+const HIT_WINDOW_MS = 420;        // rapid hits escalate slightly in pitch for tactile combo momentum
+const KILL_WINDOW_MS = 560;       // rapid kills climb gently for juicy multi-kill streaks
+const HIT_KEYS = new Set(['hitFlesh', 'hitBone', 'hitMetal', 'hitEthereal', 'hitStone', 'hitCrit']);
+const KILL_KEYS = new Set(['killFlesh', 'killBone', 'killEthereal', 'killStone']);
 const MAX_TRACKS = 2;             // rendered tracks kept in memory (~40 MB each)
 // Gain staging (slider values are squared for a perceptual curve, then trimmed).
-const MASTER_TRIM = 1.25;
-const MUSIC_TRIM = 0.75;
-const SFX_TRIM = 1.0;
-const REVERB_RETURN = 0.55;
+const MASTER_TRIM = 1.32;
+const MUSIC_TRIM = 0.94;
+const SFX_TRIM = 1.14;
+const REVERB_RETURN = 0.44;
 
 const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 const isBotRun = () => { try { return typeof location !== 'undefined' && /[?&]autotest\b/.test(location.search); } catch (e) { return false; } };
@@ -101,6 +105,10 @@ export class AudioEngine {
     this._voices = 0;
     this._gemStreak = 0;
     this._gemLast = -1e9;
+    this._hitStreak = 0;
+    this._hitLast = -1e9;
+    this._killStreak = 0;
+    this._killLast = -1e9;
     this._resuming = false;
     this._sfx = new Map();      // name -> { buffers, ... } once rendered
     this._sfxStarted = false;
@@ -232,7 +240,18 @@ export class AudioEngine {
     if (key === 'gem') {
       const step = this._gemStep(ms);
       k *= Math.pow(2, (12 * Math.floor(step / GEM_SCALE.length) + GEM_SCALE[step % GEM_SCALE.length]) / 12);
-      vol *= 1 - step * 0.03;       // keep the top of the run from getting shrill
+      vol *= 1 - step * 0.022;      // keep the soaring top crystal-clear, never harsh
+    } else if (HIT_KEYS.has(key)) {
+      // dopamine combo momentum: rapid hits gently escalate pitch & crispness
+      if (ms - this._hitLast <= HIT_WINDOW_MS) this._hitStreak = Math.min(10, this._hitStreak + 1);
+      else this._hitStreak = 0;
+      this._hitLast = ms;
+      k *= 1 + this._hitStreak * (key === 'hitCrit' ? 0.018 : 0.024);
+    } else if (KILL_KEYS.has(key)) {
+      if (ms - this._killLast <= KILL_WINDOW_MS) this._killStreak = Math.min(8, this._killStreak + 1);
+      else this._killStreak = 0;
+      this._killLast = ms;
+      k *= Math.pow(2, (this._killStreak * 0.65) / 12);
     }
     if (!(vol > 0.0005)) return;
     this._lastPlay.set(key, ms);

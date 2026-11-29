@@ -59,6 +59,7 @@ export class Weapon {
       const s = this.computeStats();
       this.fire(s);
       this.timer = s.cooldown;
+      this.world.player?.onWeaponFire?.(this);
     }
   }
 

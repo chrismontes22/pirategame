@@ -18,9 +18,9 @@ export class Cutlass extends Weapon {
       this.schedule(i * 0.12, () => {
         const ang = evo ? base + i * 1.3 : base + SLASH_ANGLES[i % SLASH_ANGLES.length];
         w.addProjectile(new SlashArc(w, this, {
-          x: p.x, y: p.y, angle: ang, span: evo ? TAU : 2.4, reach, duration: s.duration, damage: s.damage,
+          x: p.x, y: p.y, angle: ang, span: evo ? TAU : 2.55, reach, duration: s.duration, damage: s.damage,
           knockback: s.knockback, dir: i % 2 ? -1 : 1,
-          color: evo ? '#8fb8cc' : '#d9d4c6', edge: evo ? '#d2ecf4' : '#f2e6c8', thickness: evo ? 0.5 : 0.42,
+          color: evo ? '#50f2ff' : '#2ebeff', edge: evo ? '#ffffff' : '#c0f8ff', thickness: evo ? 0.56 : 0.48,
         }));
         w.sound('slashSwing', 'slash', { pitch: 0.95 + i * 0.06 });
         if (evo) {

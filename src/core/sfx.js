@@ -58,110 +58,120 @@ function makeVoice(R, t0, out) {
 // ═══════════════════════════════════════════════════════════════════════════
 
 export const SFX = {
-  // ── Combat impacts (very frequent) ────────────────────────────────────────
-  hitFlesh: { len: 0.3, n: 4, drive: 2.2, room: 0.12, vol: 0.34, gap: 30, vary: 0.05, pri: 0, poly: 6, fn: (v) => {
-    v.click(0, 0.7, 2200);
-    v.thump(0, v.rr(118, 140), v.rr(46, 56), 0.075, 0.13, 1.0);
-    v.noise({ c: 'pink', a: 0.001, d: 0.085, g: 0.75, lp: [v.rr(2600, 3400), 330, 2.6, 0.06] });      // wet smack
-    v.noise({ t: 0.003, a: 0.002, d: 0.065, g: 0.3, bp: [v.rr(950, 1350), 480, 3, 0.06] });            // squelch
-    v.tone({ type: 'triangle', f: v.rr(230, 280), f2: 140, gt: 0.04, a: 0.001, d: 0.05, g: 0.3 });     // knock
-    for (let i = 0; i < 3; i++) v.grain(v.rr(0.008, 0.045), v.rr(1400, 3000), v.rr(0.01, 0.02), v.rr(0.05, 0.12), 5);
+  // ── Combat impacts (dopamine-tuned: tight sub-punch + crisp tactile crunch + harmonic hit-confirm) ──
+  hitFlesh: { len: 0.32, n: 4, drive: 2.6, room: 0.12, vol: 0.56, gap: 26, vary: 0.05, pri: 0, poly: 6, fn: (v) => {
+    v.click(0, 0.95, 2800);
+    v.thump(0, v.rr(148, 172), v.rr(48, 58), 0.068, 0.13, 1.15, { h2: 0.28 });                         // meaty chest punch
+    v.noise({ c: 'pink', a: 0.0008, d: 0.075, g: 0.85, lp: [v.rr(3400, 4400), 420, 2.2, 0.055] });     // crisp wet smack
+    v.noise({ t: 0.002, a: 0.001, d: 0.045, g: 0.42, bp: [v.rr(1600, 2300), 750, 2.4, 0.04] });        // snappy slash bite
+    v.tone({ type: 'triangle', f: v.rr(280, 340), f2: 145, gt: 0.035, a: 0.001, d: 0.045, g: 0.36 });  // tactile knock
+    // subtle bright harmonic hit-confirm tick that rewards the brain
+    const cf = v.rr(1450, 1750);
+    v.modes(0.002, [[cf, 0.032, 1], [cf * 1.5, 0.022, 0.55]], { g: 0.16 });
+    for (let i = 0; i < 3; i++) v.grain(v.rr(0.006, 0.038), v.rr(1800, 3800), v.rr(0.008, 0.018), v.rr(0.08, 0.16), 4);
   } },
-  hitBone: { len: 0.25, n: 4, drive: 1.5, room: 0.1, vol: 0.33, gap: 30, vary: 0.06, pri: 0, poly: 6, fn: (v) => {
-    v.click(0, 0.85, 3200);
-    const f = v.rr(900, 1150);
-    v.clack(0, f, 0.55);
-    v.modes(0, [[f * 3.3, 0.014, 0.5], [f * 4.6, 0.01, 0.3]], { g: 0.4 });
-    v.noise({ a: 0.0008, d: 0.03, g: 0.42, bp: [3200, 1700, 1.4, 0.03] });                             // crack
-    v.thump(0, v.rr(180, 205), 90, 0.04, 0.06, 0.45, { h2: 0 });
-    v.clack(v.rr(0.012, 0.02), f * v.rr(1.15, 1.35), 0.22);                                             // rebound
+  hitBone: { len: 0.28, n: 4, drive: 2.0, room: 0.12, vol: 0.56, gap: 26, vary: 0.06, pri: 0, poly: 6, fn: (v) => {
+    v.click(0, 1.0, 3600);
+    const f = v.rr(980, 1280);
+    v.clack(0, f, 0.72);
+    v.modes(0, [[f * 2.5, 0.022, 0.65], [f * 3.9, 0.014, 0.42]], { g: 0.48 });                         // crisp skull-snap pop
+    v.noise({ a: 0.0006, d: 0.032, g: 0.56, bp: [3800, 1900, 1.3, 0.03] });                            // sharp bone crack
+    v.thump(0, v.rr(175, 210), 68, 0.05, 0.09, 0.75, { h2: 0.22 });                                    // punchy body behind snap
+    v.clack(v.rr(0.01, 0.018), f * v.rr(1.22, 1.45), 0.32);                                            // crisp rebound clack
   } },
-  hitMetal: { len: 0.6, n: 4, drive: 1.4, room: 0.18, vol: 0.33, gap: 35, vary: 0.05, pri: 0, poly: 5, fn: (v) => {
-    v.click(0, 0.85, 3000);
-    const b = v.rr(470, 560), tw = 1 + v.rr(0.003, 0.006);
-    v.modes(0, [[b, 0.36, 0.5], [b * tw, 0.32, 0.3], [b * 2.71, 0.24, 0.45], [b * 4.13, 0.16, 0.34], [b * 4.13 * tw, 0.15, 0.2],
-      [b * 5.84, 0.1, 0.24], [b * 7.3, 0.07, 0.15]], { g: 0.36 });
-    v.noise({ a: 0.0008, d: 0.04, g: 0.5, bp: [4300, 2500, 1.2, 0.04] });                              // clank
-    v.noise({ c: 'pink', a: 0.001, d: 0.05, g: 0.42, lp: [1900, 420, 1, 0.05] });                     // armour body
-    v.thump(0, 150, 62, 0.05, 0.1, 0.7);
+  hitMetal: { len: 0.6, n: 4, drive: 1.8, room: 0.18, vol: 0.54, gap: 30, vary: 0.05, pri: 0, poly: 5, fn: (v) => {
+    v.click(0, 1.0, 3600);
+    const b = v.rr(560, 680), tw = 1 + v.rr(0.003, 0.006);
+    v.modes(0, [[b, 0.34, 0.55], [b * tw, 0.3, 0.35], [b * 2.71, 0.24, 0.5], [b * 4.13, 0.16, 0.4],
+      [b * 5.84, 0.11, 0.28], [b * 7.3, 0.08, 0.18]], { g: 0.45 });
+    v.noise({ a: 0.0006, d: 0.038, g: 0.62, bp: [4800, 2600, 1.1, 0.038] });                           // bright steel spark clank
+    v.thump(0, 165, 58, 0.055, 0.11, 0.88, { h2: 0.2 });
   } },
-  hitEthereal: { len: 0.5, n: 3, drive: 1.2, room: 0.3, vol: 0.31, gap: 35, vary: 0.06, pri: 0, poly: 5, wet: 0.3, fn: (v) => {
-    v.noise({ a: 0.001, d: 0.02, g: 0.25, hp: [3000] });
-    v.thump(0, 105, 44, 0.08, 0.16, 0.7);
-    v.noise({ c: 'pink', a: 0.012, d: 0.28, g: 0.6, bp: [v.rr(2000, 2600), 420, 2.4, 0.24] });        // whoosh down
-    const f = v.rr(560, 660);
-    v.tone({ f, f2: f * 0.66, gt: 0.3, det: [0, 18], a: 0.01, d: 0.3, g: 0.11, vib: [7, 40, 0, 0.05] });  // ghostly moan
+  hitEthereal: { len: 0.52, n: 3, drive: 1.5, room: 0.28, vol: 0.50, gap: 30, vary: 0.06, pri: 0, poly: 5, wet: 0.28, fn: (v) => {
+    v.click(0, 0.7, 4000);
+    v.thump(0, 130, 48, 0.075, 0.15, 0.88, { h2: 0.15 });
+    v.noise({ c: 'pink', a: 0.008, d: 0.24, g: 0.62, bp: [v.rr(2400, 3200), 520, 2.2, 0.2] });         // spectral slice
+    const f = v.rr(820, 980);
+    v.modes(0, [[f, 0.18, 0.8], [f * 1.5, 0.14, 0.55], [f * 2.0, 0.1, 0.35]], { g: 0.28 });            // bright emerald chime-pop
   } },
-  hitStone: { len: 0.35, n: 4, drive: 1.8, room: 0.14, vol: 0.33, gap: 30, vary: 0.06, pri: 0, poly: 6, fn: (v) => {
-    v.click(0, 0.9, 1800);
-    v.thump(0, v.rr(100, 118), 44, 0.06, 0.12, 0.85);
-    for (let i = 0; i < 9; i++) v.grain(i * 0.006 + v.rr(0, 0.004), v.rr(1200, 3800), v.rr(0.008, 0.02), v.rr(0.22, 0.45) * (1 - i / 11), 2.2);
-    v.noise({ c: 'brown', a: 0.001, d: 0.14, g: 0.7, lp: [900, 200, 1, 0.1] });
-    v.modes(0, [[v.rr(680, 800), 0.03, 1], [v.rr(1450, 1700), 0.02, 0.5]], { g: 0.22 });
+  hitStone: { len: 0.38, n: 4, drive: 2.2, room: 0.14, vol: 0.54, gap: 28, vary: 0.06, pri: 0, poly: 6, fn: (v) => {
+    v.click(0, 1.0, 2200);
+    v.thump(0, v.rr(125, 148), 42, 0.07, 0.14, 1.05, { h2: 0.25 });
+    for (let i = 0; i < 10; i++) v.grain(i * 0.005 + v.rr(0, 0.004), v.rr(1500, 4400), v.rr(0.008, 0.02), v.rr(0.28, 0.52) * (1 - i / 12), 2.0);
+    v.noise({ c: 'brown', a: 0.001, d: 0.15, g: 0.8, lp: [1100, 220, 1, 0.11] });
+    v.modes(0, [[v.rr(780, 940), 0.035, 1], [v.rr(1650, 1950), 0.025, 0.6]], { g: 0.32 });
   } },
-  hitCrit: { len: 0.75, n: 3, drive: 2.6, room: 0.22, vol: 0.54, gap: 45, vary: 0.04, pri: 1, poly: 4, wet: 0.14, fn: (v) => {
-    v.click(0, 1, 3500);
-    v.noise({ a: 0.0005, d: 0.012, g: 0.9, hp: [2600] });                                              // sharp crack
-    v.noise({ t: 0.002, a: 0.001, d: 0.05, g: 0.55, bp: [2800, 1200, 1.4, 0.05] });
-    v.thump(0, 165, 52, 0.08, 0.16, 1.0);                                                              // body
-    v.thump(0, 78, 31, 0.16, 0.38, 0.95, { h2: 0.15 });                                                // sub boom
-    v.noise({ c: 'pink', a: 0.001, d: 0.12, g: 0.6, lp: [3200, 300, 2, 0.1] });                       // flesh smack
-    v.modes(0.003, [[v.rr(1750, 1900), 0.3, 0.5], [v.rr(2850, 3050), 0.22, 0.4], [v.rr(4300, 4500), 0.13, 0.3], [v.rr(6200, 6500), 0.07, 0.2]], { g: 0.2 });   // steel ring
+  hitCrit: { len: 0.85, n: 3, st: true, drive: 3.0, room: 0.24, vol: 0.88, gap: 36, vary: 0.03, pri: 1, poly: 5, wet: 0.18, fn: (v) => {
+    // 1. razor-sharp transient crack + steel shing
+    v.click(0, 1.15, 4200);
+    v.noise({ a: 0.0004, d: 0.014, g: 1.0, hp: [3000] });
+    v.noise({ t: 0.002, a: 0.001, d: 0.055, g: 0.68, bp: [3400, 1400, 1.3, 0.05] });
+    // 2. massive double-layered bass punch & sub-drop
+    v.thump(0, 195, 52, 0.075, 0.17, 1.15, { h2: 0.3 });
+    v.thump(0, 88, 30, 0.18, 0.42, 1.1, { h2: 0.2 });
+    v.noise({ c: 'pink', a: 0.001, d: 0.12, g: 0.72, lp: [3800, 340, 2, 0.1] });
+    // 3. ADDICTIVE DOPAMINE GOLDEN CHIME (bright major-fifth bell harmonic shimmer!)
+    const root = mtof(N('A5')) * v.rr(0.99, 1.01);
+    v.modes(0.003, [[root, 0.38, 0.85], [root * 1.5, 0.32, 0.72], [root * 2.0, 0.24, 0.55], [root * 3.0, 0.15, 0.35]], { g: 0.36, pan: -0.22 });
+    v.modes(0.018, [[root * 1.5, 0.32, 0.7], [root * 2.0, 0.28, 0.6], [root * 3.0, 0.18, 0.38]], { g: 0.28, pan: 0.22 });
   } },
 
-  // ── Kills ───────────────────────────────────────────────────────────────
-  killFlesh: { len: 0.6, n: 4, drive: 2.0, room: 0.18, vol: 0.33, gap: 25, vary: 0.06, pri: 0, poly: 5, fn: (v) => {
-    v.click(0, 0.7, 2200);
-    v.thump(0, v.rr(110, 130), 40, 0.1, 0.2, 1.0);
-    v.noise({ c: 'pink', a: 0.001, d: 0.17, g: 0.8, lp: [3300, 260, 3, 0.14] });                      // splat
-    v.noise({ t: v.rr(0.02, 0.035), c: 'pink', a: 0.001, d: 0.12, g: 0.45, lp: [2200, 300, 3, 0.1] });  // second splat
-    v.noise({ t: 0.008, a: 0.002, d: 0.2, g: 0.28, bp: [1500, 360, 4, 0.18] });                        // gore squish
-    for (let i = 0; i < 6; i++) v.grain(v.rr(0.04, 0.28), v.rr(1100, 2600), v.rr(0.01, 0.03), v.rr(0.06, 0.16), 5, { c: 'pink' });
-    v.noise({ t: 0.02, c: 'brown', a: 0.004, d: 0.26, g: 0.45, lp: [520, null, 0.7] });              // body collapse
+  // ── Kills (snappy pop + cascading debris + rewarding confirm) ─────────────
+  killFlesh: { len: 0.62, n: 4, drive: 2.4, room: 0.18, vol: 0.55, gap: 22, vary: 0.06, pri: 0, poly: 5, fn: (v) => {
+    v.click(0, 0.9, 2800);
+    v.thump(0, v.rr(135, 160), 38, 0.11, 0.22, 1.15, { h2: 0.25 });
+    v.noise({ c: 'pink', a: 0.001, d: 0.16, g: 0.88, lp: [3800, 300, 2.8, 0.13] });                    // juicy pop-splat
+    v.noise({ t: v.rr(0.018, 0.03), c: 'pink', a: 0.001, d: 0.11, g: 0.52, lp: [2600, 340, 2.6, 0.09] });
+    // satisfying crisp pop-confirm harmonic
+    const pf = v.rr(520, 620);
+    v.tone({ f: pf, f2: pf * 1.45, gt: 0.055, a: 0.001, d: 0.07, g: 0.22 });
+    for (let i = 0; i < 6; i++) v.grain(v.rr(0.03, 0.24), v.rr(1400, 3200), v.rr(0.01, 0.026), v.rr(0.08, 0.18), 4, { c: 'pink' });
+    v.noise({ t: 0.02, c: 'brown', a: 0.004, d: 0.24, g: 0.52, lp: [580, null, 0.7] });
   } },
-  killBone: { len: 0.95, n: 4, st: true, drive: 1.4, room: 0.14, vol: 0.33, gap: 30, vary: 0.05, pri: 0, poly: 4, fn: (v) => {
-    v.click(0, 0.85, 3000);
-    v.thump(0, 175, 70, 0.05, 0.1, 0.6);
-    v.noise({ a: 0.0008, d: 0.05, g: 0.6, bp: [2700, 1200, 1.2, 0.05] });                              // shatter crack
-    v.clack(0, v.rr(850, 1050), 0.6);
-    v.clack(0.004, v.rr(1500, 1900), 0.4);
-    let t = 0.025;
-    const n = 14 + Math.floor(v.rr(0, 7));
-    for (let i = 0; i < n; i++) {                                                                      // bones raining down and bouncing
-      t += v.rr(0.01, 0.05) * (1 + i * 0.06);
-      v.clack(t, v.rr(650, 2700), 0.5 * Math.exp(-i / 7) + 0.04, { pan: v.rr(-0.6, 0.6) });
+  killBone: { len: 0.95, n: 4, st: true, drive: 1.8, room: 0.16, vol: 0.58, gap: 25, vary: 0.05, pri: 0, poly: 5, fn: (v) => {
+    v.click(0, 1.0, 3600);
+    v.thump(0, 195, 58, 0.06, 0.14, 0.85, { h2: 0.2 });
+    v.noise({ a: 0.0006, d: 0.055, g: 0.75, bp: [3400, 1400, 1.1, 0.05] });                            // crisp skull shatter!
+    v.clack(0, v.rr(950, 1180), 0.78);
+    v.clack(0.004, v.rr(1650, 2150), 0.58);
+    let t = 0.022;
+    const n = 16 + Math.floor(v.rr(0, 7));
+    for (let i = 0; i < n; i++) {                                                                      // bright cascading bone clatter!
+      t += v.rr(0.009, 0.042) * (1 + i * 0.055);
+      v.clack(t, v.rr(780, 3100), 0.62 * Math.exp(-i / 7.5) + 0.05, { pan: v.rr(-0.65, 0.65) });
     }
-    v.noise({ t: 0.03, c: 'pink', a: 0.01, d: 0.3, g: 0.12, bp: [2000, 900, 1, 0.3] });               // dust
+    v.noise({ t: 0.025, c: 'pink', a: 0.008, d: 0.28, g: 0.16, bp: [2400, 1000, 1, 0.28] });
   } },
-  killEthereal: { len: 1.15, n: 3, st: true, drive: 1.1, room: 0.32, vol: 0.32, gap: 30, vary: 0.05, pri: 0, poly: 4, wet: 0.45, fn: (v) => {
-    v.thump(0, 92, 40, 0.1, 0.2, 0.6);
-    v.noise({ c: 'pink', a: 0.02, d: 0.75, g: 0.5, bp: [340, 3400, 3, 0.65] });                        // rising dissipating swirl
-    v.noise({ a: 0.05, d: 0.6, g: 0.14, hp: [5000, 9000, 0.7, 0.5] });                                // airy hiss
-    const b = v.rr(560, 660);
-    [[1, -0.45], [1.5, 0.45], [2.01, 0]].forEach(([k, pan], j) =>
-      v.tone({ f: b * k, f2: b * k * 0.58, gt: 0.75, det: [0, 9], a: 0.03, d: 0.75, g: 0.075, vib: [6 + j, 45, 0, 0.1], pan }));
+  killEthereal: { len: 1.1, n: 3, st: true, drive: 1.4, room: 0.3, vol: 0.54, gap: 28, vary: 0.05, pri: 0, poly: 4, wet: 0.42, fn: (v) => {
+    v.click(0, 0.75, 4200);
+    v.thump(0, 120, 42, 0.1, 0.22, 0.82);
+    v.noise({ c: 'pink', a: 0.015, d: 0.65, g: 0.55, bp: [420, 4200, 2.8, 0.55] });
+    const b = v.rr(700, 820);
+    [[1, -0.45], [1.5, 0.45], [2.0, 0]].forEach(([k, pan], j) =>
+      v.modes(0.01 + j * 0.02, [[b * k, 0.45, 0.7], [b * k * 2, 0.25, 0.3]], { g: 0.2, pan }));        // glistening spirit pop
   } },
-  killStone: { len: 0.95, n: 3, st: true, drive: 1.8, room: 0.18, vol: 0.33, gap: 30, vary: 0.05, pri: 0, poly: 4, fn: (v) => {
-    v.click(0, 1, 1700);
-    v.thump(0, 98, 34, 0.1, 0.26, 1);
-    v.noise({ a: 0.0008, d: 0.03, g: 0.7, bp: [2200, 900, 1.2, 0.03] });                               // crack
-    v.noise({ c: 'brown', a: 0.002, d: 0.42, g: 0.8, lp: [1600, 150, 1, 0.3] });                       // break
-    for (let i = 0; i < 20; i++) {                                                                      // rubble tumbling
-      const t = 0.02 + Math.pow(v.r(), 1.6) * 0.6, k = 1 - t / 0.7;
-      v.grain(t, v.rr(500, 2600), v.rr(0.01, 0.04), v.rr(0.12, 0.35) * k, 2, { pan: v.rr(-0.6, 0.6) });
-      if (i % 4 === 0) v.modes(t, [[v.rr(280, 600), 0.04, 1]], { g: 0.25 * k, pan: v.rr(-0.5, 0.5) });
+  killStone: { len: 0.95, n: 3, st: true, drive: 2.2, room: 0.18, vol: 0.56, gap: 28, vary: 0.05, pri: 0, poly: 4, fn: (v) => {
+    v.click(0, 1.05, 2000);
+    v.thump(0, 118, 34, 0.12, 0.28, 1.15, { h2: 0.25 });
+    v.noise({ a: 0.0006, d: 0.035, g: 0.85, bp: [2600, 1000, 1.2, 0.035] });
+    v.noise({ c: 'brown', a: 0.002, d: 0.42, g: 0.85, lp: [1800, 160, 1, 0.3] });
+    for (let i = 0; i < 22; i++) {
+      const t = 0.018 + Math.pow(v.r(), 1.5) * 0.55, k = 1 - t / 0.65;
+      v.grain(t, v.rr(650, 3200), v.rr(0.01, 0.038), v.rr(0.16, 0.42) * k, 2, { pan: v.rr(-0.65, 0.65) });
+      if (i % 4 === 0) v.modes(t, [[v.rr(340, 740), 0.045, 1]], { g: 0.3 * k, pan: v.rr(-0.55, 0.55) });
     }
   } },
-  eliteDie: { len: 1.4, n: 2, st: true, drive: 2.2, room: 0.28, vol: 1.3, gap: 60, vary: 0.04, pri: 1, wet: 0.18, fn: (v) => {
-    v.click(0, 1, 1800);
-    v.noise({ a: 0.0005, d: 0.015, g: 0.8, hp: [2200] });
-    v.thump(0, 120, 38, 0.12, 0.25, 1.0);
-    v.thump(0, 70, 26, 0.3, 0.7, 0.95, { h2: 0.1 });                                                   // boom
-    v.noise({ c: 'pink', a: 0.001, d: 0.25, g: 0.8, lp: [3500, 220, 2.4, 0.2] });                     // gore
-    v.noise({ t: 0.03, c: 'pink', a: 0.001, d: 0.18, g: 0.5, lp: [2400, 260, 3, 0.15], pan: 0.3 });
-    v.noise({ c: 'brown', a: 0.004, d: 0.9, g: 0.75, lp: [700, 90, 0.8, 0.7], pan: -0.3 });           // rumble
-    v.noise({ c: 'brown', a: 0.004, d: 0.85, g: 0.6, lp: [650, 90, 0.8, 0.7], pan: 0.35 });
-    for (let i = 0; i < 12; i++) v.grain(v.rr(0.03, 0.6), v.rr(900, 3500), v.rr(0.01, 0.03), v.rr(0.06, 0.2), 3, { pan: v.rr(-0.7, 0.7) });
+  eliteDie: { len: 1.5, n: 2, st: true, drive: 2.5, room: 0.28, vol: 1.45, gap: 60, vary: 0.04, pri: 1, wet: 0.22, fn: (v) => {
+    v.click(0, 1.1, 2400);
+    v.noise({ a: 0.0005, d: 0.018, g: 0.95, hp: [2400] });
+    v.thump(0, 145, 36, 0.14, 0.28, 1.15, { h2: 0.25 });
+    v.thump(0, 76, 25, 0.32, 0.75, 1.1, { h2: 0.15 });                                                 // cinematic bass drop
+    v.noise({ c: 'pink', a: 0.001, d: 0.26, g: 0.85, lp: [4000, 240, 2.2, 0.2] });
+    v.noise({ c: 'brown', a: 0.004, d: 0.9, g: 0.8, lp: [760, 90, 0.8, 0.7], pan: -0.35 });
+    v.noise({ c: 'brown', a: 0.004, d: 0.85, g: 0.68, lp: [700, 90, 0.8, 0.7], pan: 0.35 });
+    // triumphant brass & bell jackpot hit on elite takedown!
+    ['D4', 'A4', 'D5'].forEach((n, i) => v.inst('bell', 0.02 + i * 0.035, N(n), 0, 0.48, { len: 1.2, pan: -0.3 + i * 0.3 }));
+    for (let i = 0; i < 6; i++) v.coin(0.06 + i * 0.04, v.rr(2200, 3200), 0.22, { pan: v.rr(-0.6, 0.6) });
   } },
   bossDie: { len: 3.4, n: 1, st: true, drive: 2.4, room: 0.3, vol: 2.0, gap: 500, pri: 2, wet: 0.45, fn: (v) => {
     const blast = (t, k, pan) => {
@@ -218,15 +228,15 @@ export const SFX = {
   } },
 
   // ── Blades & throws ─────────────────────────────────────────────────────
-  slash: { len: 0.36, n: 4, room: 0.08, vol: 0.22, gap: 40, vary: 0.06, pri: 0, poly: 4, fn: (v) => {
-    v.noise({ c: 'pink', a: v.rr(0.04, 0.055), d: 0.13, g: 0.8, bp: [v.rr(500, 700), v.rr(2800, 3600), 1.6, 0.06] });
-    v.noise({ a: 0.04, d: 0.08, g: 0.12, hp: [5000] });
-    v.modes(0.045, [[v.rr(3100, 3300), 0.14, 1], [v.rr(4700, 4900), 0.1, 0.7], [v.rr(6300, 6600), 0.06, 0.5]], { g: 0.04, a: 0.01 });   // faint steel shing
+  slash: { len: 0.36, n: 4, room: 0.1, vol: 0.36, gap: 36, vary: 0.06, pri: 0, poly: 4, fn: (v) => {
+    v.noise({ c: 'pink', a: v.rr(0.03, 0.045), d: 0.12, g: 0.9, bp: [v.rr(650, 900), v.rr(3600, 4600), 1.5, 0.055] });
+    v.noise({ a: 0.03, d: 0.08, g: 0.24, hp: [5200] });
+    v.modes(0.032, [[v.rr(3200, 3500), 0.16, 1], [v.rr(4900, 5200), 0.11, 0.75], [v.rr(6600, 7000), 0.07, 0.55]], { g: 0.12, a: 0.008 });   // bright steel shing!
   } },
-  slashSwing: { len: 0.36, n: 4, room: 0.06, vol: 0.23, gap: 40, vary: 0.07, pri: 0, poly: 4, fn: (v) => {
-    v.noise({ c: 'pink', a: v.rr(0.05, 0.07), d: 0.14, g: 0.9, bp: [v.rr(320, 420), v.rr(1500, 2000), 1.3, 0.07, 600, 0.12] });
-    v.noise({ c: 'pink', a: 0.05, d: 0.1, g: 0.4, lp: [400, null, 0.7] });                            // low whoom
-    v.noise({ a: 0.05, d: 0.06, g: 0.08, hp: [4500] });
+  slashSwing: { len: 0.36, n: 4, room: 0.08, vol: 0.38, gap: 36, vary: 0.07, pri: 0, poly: 4, fn: (v) => {
+    v.noise({ c: 'pink', a: v.rr(0.035, 0.05), d: 0.13, g: 0.95, bp: [v.rr(420, 560), v.rr(2400, 3200), 1.4, 0.06, 800, 0.1] });
+    v.noise({ c: 'pink', a: 0.035, d: 0.09, g: 0.45, lp: [480, null, 0.7] });
+    v.modes(0.028, [[v.rr(2800, 3200), 0.14, 0.9], [v.rr(4400, 4900), 0.1, 0.6]], { g: 0.1, a: 0.006 });  // crisp swashbuckling blade ring
   } },
   throw: { len: 0.32, n: 4, vol: 0.11, gap: 40, vary: 0.08, pri: 0, poly: 4, fn: (v) => {
     v.noise({ c: 'pink', a: 0.03, d: 0.12, g: 0.8, bp: [600, 1900, 1.6, 0.08], trem: [v.rr(18, 26), 0.6] });   // spinning flutter
@@ -323,20 +333,21 @@ export const SFX = {
     v.noise({ a: 0.3, h: 0.4, d: 0.8, g: 0.12, bp: [1600, 1100, 3, 1.4], trem: [29, 0.5] });           // throat rasp
   } },
 
-  // ── Pickups ─────────────────────────────────────────────────────────────
-  gem: { len: 0.35, n: 3, room: 0.1, vol: 0.3, gap: 20, pri: 0, poly: 6, wet: 0.12, fn: (v) => {   // pitch rises with the streak (see engine)
-    const f = mtof(N('G5')) * v.rr(0.997, 1.003);
-    v.modes(0, [[f, 0.22, 1], [f * 2.0, 0.1, 0.25], [f * 2.76, 0.07, 0.22], [f * 5.4, 0.035, 0.08]], { g: 0.5, a: 0.002 });
-    v.noise({ a: 0.0005, d: 0.006, g: 0.12, hp: [6000] });
+  // ── Pickups (sparkling crystal arpeggio & gleaming doubloon cascades) ────
+  gem: { len: 0.38, n: 3, room: 0.12, vol: 0.48, gap: 18, pri: 0, poly: 7, wet: 0.16, fn: (v) => {
+    const f = mtof(N('D5')) * v.rr(0.998, 1.002);
+    v.modes(0, [[f, 0.28, 1], [f * 2.0, 0.16, 0.42], [f * 3.0, 0.1, 0.22], [f * 4.0, 0.06, 0.12]], { g: 0.62, a: 0.0015 });
+    v.noise({ a: 0.0004, d: 0.006, g: 0.2, hp: [6500] });                                              // bright crystal sparkle
   } },
-  gold: { len: 0.6, n: 4, room: 0.1, vol: 0.33, gap: 40, vary: 0.03, pri: 0, poly: 3, fn: (v) => {
-    const f1 = v.rr(2050, 2400), f2 = f1 * v.rr(1.1, 1.22);
-    v.coin(0, f1, 0.34);
-    v.coin(v.rr(0.045, 0.075), f2, 0.3);
-    v.noise({ c: 'pink', a: 0.001, d: 0.04, g: 0.1, lp: [900] });                                      // pouch
+  gold: { len: 0.65, n: 4, st: true, room: 0.14, vol: 0.54, gap: 36, vary: 0.03, pri: 0, poly: 4, wet: 0.14, fn: (v) => {
+    const f1 = v.rr(2250, 2550), f2 = f1 * v.rr(1.18, 1.28), f3 = f2 * 1.25;
+    v.coin(0, f1, 0.44, { pan: -0.2 });
+    v.coin(v.rr(0.035, 0.055), f2, 0.42, { pan: 0.2 });
+    v.coin(v.rr(0.075, 0.1), f3, 0.32, { pan: 0 });                                                    // joyful cha-ching cascade!
+    v.noise({ c: 'pink', a: 0.001, d: 0.04, g: 0.12, lp: [1100] });
   } },
-  coin: { len: 0.4, n: 4, room: 0.1, vol: 0.16, gap: 60, vary: 0.05, pri: 0, poly: 3, fn: (v) => {
-    v.coin(0, v.rr(2100, 2600), 0.4);
+  coin: { len: 0.42, n: 4, room: 0.12, vol: 0.28, gap: 50, vary: 0.05, pri: 0, poly: 3, fn: (v) => {
+    v.coin(0, v.rr(2300, 2800), 0.5);
   } },
   heal: { len: 1.6, n: 1, st: true, room: 0.2, vol: 0.47, gap: 150, pri: 1, wet: 0.4, fn: (v) => {
     ['D4', 'F#4', 'A4', 'D5', 'F#5'].forEach((n, i) => v.inst('harp', i * 0.07, N(n), 0.6, 0.8, { pan: -0.4 + i * 0.2, d: 1.3 }));
@@ -351,10 +362,11 @@ export const SFX = {
     v.click(0.72, 0.6, 1500);
     v.modes(0.72, [[620, 0.3, 1], [1550, 0.2, 0.5], [2700, 0.12, 0.3]], { g: 0.3 });                  // lodestone clank
   } },
-  dash: { len: 0.35, n: 4, vol: 0.2, gap: 80, vary: 0.05, pri: 1, fn: (v) => {
-    v.noise({ c: 'pink', a: 0.04, d: 0.16, g: 0.85, bp: [420, 2300, 1.3, 0.1] });
-    v.noise({ a: 0.04, d: 0.1, g: 0.25, bp: [2200, null, 1.2], trem: [v.rr(30, 40), 0.6] });          // cloth flap
-    v.noise({ c: 'pink', a: 0.001, d: 0.05, g: 0.4, lp: [700] });                                      // footfall scuff
+  dash: { len: 0.36, n: 4, vol: 0.36, gap: 75, vary: 0.05, pri: 1, fn: (v) => {
+    v.click(0, 0.45, 3200);
+    v.thump(0, 150, 70, 0.045, 0.08, 0.42, { h2: 0 });
+    v.noise({ c: 'pink', a: 0.025, d: 0.16, g: 0.95, bp: [520, 3200, 1.3, 0.09] });
+    v.modes(0.01, [[1320, 0.12, 0.5], [1980, 0.09, 0.35]], { g: 0.16 });                               // spectral breeze chime
   } },
   ability: { len: 1.5, n: 2, st: true, drive: 2.2, room: 0.2, vol: 1.5, gap: 150, pri: 1, wet: 0.35, fn: (v) => {
     v.noise({ c: 'pink', a: 0.22, ax: true, d: 0.04, g: 0.6, bp: [300, 4000, 2, 0.22] });              // riser
@@ -382,13 +394,14 @@ export const SFX = {
     v.noise({ c: 'brown', a: 0.05, d: 2.2, g: 0.8, lp: [420, 80, 0.7, 2] });
     v.tone({ t: 0.08, f: 62, f2: 34, gt: 1.4, a: 0.02, d: 1.6, g: 0.7 });
   } },
-  levelUp: { len: 1.8, n: 1, st: true, room: 0.2, vol: 0.45, gap: 150, pri: 2, wet: 0.35, fn: (v) => {
-    ['D5', 'A5', 'D6', 'E6', 'F#6', 'A6'].forEach((n, i) => v.inst('celesta', i * 0.055, N(n), 0.3, 0.85, { pan: -0.5 + i * 0.2, len: 1.3 }));
-    ['D4', 'F#4', 'A4', 'D5'].forEach((n) => v.inst('strings', 0.12, N(n), 0.55, 0.8, { a: 0.18, rel: 0.7, g: 1.3 }));
+  levelUp: { len: 2.0, n: 1, st: true, drive: 1.3, room: 0.2, vol: 0.72, gap: 150, pri: 2, wet: 0.35, fn: (v) => {
+    v.thump(0, 130, 38, 0.18, 0.42, 0.95, { h2: 0.2 });                                                // punchy celebratory boom
+    v.inst('timpani', 0, N('D2'), 0, 0.85);
+    ['D5', 'F#5', 'A5', 'D6', 'E6', 'F#6', 'A6', 'D7'].forEach((n, i) => v.inst('celesta', i * 0.045, N(n), 0.35, 0.95, { pan: -0.55 + i * 0.16, len: 1.4 }));
+    ['D4', 'A4', 'D5', 'F#5'].forEach((n) => v.inst('brass', 0.08, N(n), 0.5, 0.85, { a: 0.03, rel: 0.55, g: 1.2 }));
     const form = v.formant(VOWELS.ah, 1.2);
-    ['A4', 'D5'].forEach((n) => v.inst('choir', 0.15, N(n), 0.5, 0.5, { a: 0.2, rel: 0.7, to: form }));
-    v.inst('timpani', 0.12, N('D2'), 0, 0.6);
-    v.noise({ t: 0.25, a: 0.08, d: 0.8, g: 0.05, hp: [7000] });
+    ['A4', 'D5'].forEach((n) => v.inst('choir', 0.1, N(n), 0.55, 0.55, { a: 0.16, rel: 0.7, to: form }));
+    v.noise({ t: 0.2, a: 0.06, d: 0.7, g: 0.07, hp: [7000] });
   } },
   chestOpen: { len: 2.0, n: 1, st: true, room: 0.22, vol: 0.4, gap: 400, pri: 2, wet: 0.5, fn: (v) => {
     v.tone({ type: 'sawtooth', f: 72, f2: 118, gt: 0.32, a: 0.03, d: 0.34, g: 0.45, bp: [1100, 700, 5, 0.32], trem: [26, 0.85] });  // creaking hinge
@@ -429,11 +442,13 @@ export const SFX = {
     v.thump(0.01, 140, 70, 0.08, 0.12, 0.7);
     v.noise({ t: 0.02, c: 'pink', a: 0.002, d: 0.12, g: 0.5, bp: [2000, 800, 1.2, 0.1] });            // scrape
   } },
-  combo: { len: 0.8, n: 1, room: 0.15, vol: 0.26, gap: 60, pri: 1, wet: 0.2, fn: (v) => {
+  combo: { len: 0.9, n: 1, st: true, drive: 1.4, room: 0.18, vol: 0.54, gap: 60, pri: 1, wet: 0.22, fn: (v) => {
     const f = mtof(N('A5'));
-    v.click(0, 0.6, 3000);
-    v.modes(0, [[f, 0.6, 1], [f * 2.76, 0.3, 0.45], [f * 5.4, 0.15, 0.2], [f * 1.5, 0.4, 0.2]], { g: 0.3 });   // bright strike
-    v.inst('frame', 0, 0, 0, 0.7);
+    v.click(0, 0.85, 3400);
+    v.thump(0, 140, 52, 0.08, 0.18, 0.75);
+    v.modes(0, [[f, 0.55, 1], [f * 1.5, 0.45, 0.7], [f * 2.0, 0.35, 0.5], [f * 3.0, 0.2, 0.3]], { g: 0.42, pan: -0.2 });
+    v.modes(0.06, [[f * 1.5, 0.55, 0.9], [f * 2.0, 0.45, 0.65]], { g: 0.38, pan: 0.2 });
+    v.inst('frame', 0, 0, 0, 0.85);
   } },
   heartbeat: { len: 0.6, n: 2, drive: 1.3, vol: 0.46, gap: 250, pri: 2, fn: (v) => {
     v.thump(0, 64, 42, 0.06, 0.15, 1, { h2: 0.2 });                                                    // lub

@@ -18,9 +18,9 @@
 // =============================================================================
 
 const TAU = Math.PI * 2;
-const KEY = '#f1dfbf';     // warm key light (upper-left)
-const SHADE = '#161d29';   // cool ambient shadow
-const DEEP = '#0a0c11';    // occlusion
+const KEY = '#fff5dc';     // warm heroic key light (upper-left)
+const SHADE = '#121828';   // rich deep shadow
+const DEEP = '#09070f';    // comic ink occlusion
 const LX = -0.63, LY = -0.78;                 // screen direction toward the key light
 const L3 = norm3(-0.5, -0.62, 0.6);           // key light in 3D (z = toward the camera)
 
@@ -125,10 +125,10 @@ function stroke(ctx, w, col) {
   ctx.lineWidth = w; ctx.strokeStyle = col; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   ctx.stroke();
 }
-// thin edge in a darker shade of the local colour (never a uniform ink line)
+// crisp dark comic ink edge for unmistakable boss readability
 function edge(ctx, col, w, a) {
-  ctx.lineWidth = w || 0.5; ctx.lineJoin = 'round';
-  ctx.strokeStyle = rgba(mix(col, DEEP, 0.5), a === undefined ? 0.45 : a);
+  ctx.lineWidth = Math.max(0.85, (w || 0.65) * 1.45); ctx.lineJoin = 'round';
+  ctx.strokeStyle = 'rgba(11,8,16,' + (a === undefined ? 0.86 : Math.min(0.95, a * 1.35)) + ')';
   ctx.stroke();
 }
 // run fn with source-atop: it can only re-colour pixels already drawn (alpha untouched)

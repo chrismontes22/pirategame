@@ -2477,7 +2477,7 @@ function layerFor(id, px) {
   }
   cv = makeCanvas(px, px);
   if (!cv) return null;
-  renderRaw(cv.getContext('2d'), id, px);
+  renderRaw(cv.getContext('2d', { willReadFrequently: true }), id, px);   // CPU-backed: grade() reads the pixels back
   layerCache.set(key, cv);
   if (layerCache.size > MAX_LAYERS) layerCache.delete(layerCache.keys().next().value);
   return cv;
@@ -2592,7 +2592,7 @@ export function iconCanvas(id, size = 64) {
   if (!cv) return null;
   const c = cv.getContext('2d');
   const layer = makeCanvas(px, px);
-  renderRaw(layer.getContext('2d'), String(id), px);
+  renderRaw(layer.getContext('2d', { willReadFrequently: true }), String(id), px);
   c.scale(px / size, px / size);
   blitWithShadow(c, layer, size, px);
   canvasCache.set(key, cv);

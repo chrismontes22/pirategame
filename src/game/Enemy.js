@@ -3,7 +3,7 @@ import { TAU, clamp, easeOutBack, rand } from '../core/math.js';
 import { BEHAVIORS } from './behaviors.js';
 import { BOSS_AI } from './bosses.js';
 import { getShadowSprite, glowSprite } from '../render/glow.js';
-import { ringSprite } from '../render/fxSprites.js';
+import { ringSprite, groundRingSprite } from '../render/fxSprites.js';
 import { moveModeOf } from './terrainDefs.js';
 
 let NEXT_ID = 1;
@@ -134,22 +134,35 @@ export class Enemy {
     const spr = sprites.enemy(this.def.sprite, hiRes);
     const n = spr.frames.length;
     const frame = Number.isFinite(this.anim) ? ((Math.floor(this.anim) % n) + n) % n : 0;
-    const size = spr.size * this.scale;
+    // heroic visual scale boost for regular creatures so faces, hats and weapons read cleanly
+    const visBoost = this.boss ? 1.08 : this.isProp ? 1.08 : 1.22;
+    const size = spr.size * this.scale * visBoost;
     const spawnK = this.spawnT < 1 ? easeOutBack(this.spawnT) : 1;
     const bob = this.flying ? Math.sin(t * 3 + this.id) * 3 - 6 * this.scale : 0;
     // creatures standing in liquid sink in and are cut off at the waterline
     const sink = !this.flying && this.wade > 0 ? Math.min(0.5, this.wade * 0.22 + (this.wade > 1 ? 0.18 : 0)) * size * 0.9 : 0;
     const vis = (size * 0.9 - sink + size * 0.1 * (sink > 0 ? 0 : 1)) / size;   // visible fraction of the sprite box
-    // ground shadow
-    const sw = this.radius * 2.6 * spawnK;
-    ctx.globalAlpha = this.alpha * (this.flying ? 0.6 : 1) * (1 - Math.min(1, sink / (size * 0.3)));
-    if (ctx.globalAlpha > 0.02) blit(ctx, getShadowSprite(), this.x - sw / 2, this.y + size * 0.36 - sw * 0.2, sw, sw * 0.4);
-    // hit reaction: recoil along the blow and a brief squash
+    const footY = this.y + size * 0.36;
+    // crisp tactical ground ring beneath hostile foes (just like Hades / reference art)
+    if (!this.isProp && spawnK > 0.2) {
+      const ringW = Math.max(24, this.radius * 2.55) * spawnK;
+      const ringH = ringW * 0.44;
+      const rCol = this.boss ? '#ff2a3e' : this.elite ? '#ffd448' : this.def.id === 'goldcrab' ? '#ffe052' : '#ff384c';
+      const rCore = this.boss ? '#ffca92' : this.elite ? '#fff8cc' : '#ffffff';
+      const pulse = this.boss || this.elite ? 1 + Math.sin(t * 6 + this.id) * 0.06 : 1;
+      ctx.globalAlpha = this.alpha * (this.boss ? 0.95 : this.elite ? 0.88 : 0.78) * (1 - Math.min(0.55, sink / (size * 0.35)));
+      blit(ctx, groundRingSprite(rCol, rCore), this.x - (ringW * pulse) / 2, footY - (ringH * pulse) / 2, ringW * pulse, ringH * pulse);
+    }
+    // rich ground shadow
+    const sw = this.radius * 2.75 * spawnK;
+    ctx.globalAlpha = this.alpha * (this.flying ? 0.65 : 1) * (1 - Math.min(1, sink / (size * 0.3)));
+    if (ctx.globalAlpha > 0.02) blit(ctx, getShadowSprite(), this.x - sw / 2, footY - sw * 0.2, sw, sw * 0.42);
+    // hit reaction: punchy directional recoil + squash-stretch pop
     const hk = this.hitT > 0 ? this.hitT * this.hitT : 0;
-    const rx = this.hitDx * hk * 5 * (1 - this.knockResist * 0.7), ry = this.hitDy * hk * 3 * (1 - this.knockResist * 0.7);
+    const rx = this.hitDx * hk * 7 * (1 - this.knockResist * 0.65), ry = this.hitDy * hk * 4 * (1 - this.knockResist * 0.65);
     const moving = Math.hypot(this.vx, this.vy) > 5;
-    const sq = moving && !this.flying ? 1 + Math.sin(this.anim * Math.PI) * 0.012 : 1 + Math.sin(t * 2 + this.id) * 0.01;
-    const sx = this.facing * spawnK * (2 - sq) * (1 + hk * 0.14), sy = spawnK * sq * (1 - hk * 0.1);
+    const sq = moving && !this.flying ? 1 + Math.sin(this.anim * Math.PI) * 0.025 : 1 + Math.sin(t * 2.2 + this.id) * 0.015;
+    const sx = this.facing * spawnK * (2 - sq) * (1 + hk * 0.2), sy = spawnK * sq * (1 - hk * 0.14);
     const m = ctx.getTransform();
     ctx.translate(this.x + rx, this.y + bob + size * 0.4 + ry);
     ctx.scale(sx, sy);
@@ -159,54 +172,68 @@ export class Enemy {
       ctx.drawImage(e.c, e.x, e.y, e.w, e.h * vis, x, y, w, w * vis);
     };
     if ((this.elite || this.boss) && !this.ghostly) {
-      const tint = sprites.enemyTint(this.def.sprite, this.boss ? '#c23a3a' : '#d8b04a', hiRes);
-      ctx.globalAlpha = this.alpha * (0.45 + Math.sin(t * 5) * 0.15);
-      const o = size * 0.05;
+      const tint = sprites.enemyTint(this.def.sprite, this.boss ? '#ff3848' : '#ffd248', hiRes);
+      ctx.globalAlpha = this.alpha * (0.6 + Math.sin(t * 6) * 0.2);
+      const o = size * 0.055;
       part(tint[frame], dx - o, dy - o, size + o * 2);
     }
-    ctx.globalAlpha = this.alpha * (this.ghostly ? 0.82 : 1);
+    ctx.globalAlpha = this.alpha * (this.ghostly ? 0.88 : 1);
     part(spr.frames[frame], dx, dy, size);
     if (this.flash > 0) {
-      ctx.globalAlpha = this.flash > 0.06 ? 1 : clamp(this.flash / 0.06, 0, 1);
+      ctx.globalAlpha = this.flash > 0.05 ? 1 : clamp(this.flash / 0.05, 0, 1);
       part(spr.white[frame], dx, dy, size);
     }
     if (this.freeze > 0 || this.world.freezeTime > 0 && !this.boss) {
-      ctx.globalAlpha = 0.5;
-      part(sprites.enemyTint(this.def.sprite, '#9cc8dc', hiRes)[frame], dx, dy, size);
+      ctx.globalAlpha = 0.55;
+      part(sprites.enemyTint(this.def.sprite, '#82dcff', hiRes)[frame], dx, dy, size);
     } else if (this.burn > 0) {
-      ctx.globalAlpha = 0.16 + Math.sin(t * 20 + this.id) * 0.07;
-      part(sprites.enemyTint(this.def.sprite, '#ff6a1a', hiRes)[frame], dx, dy, size);
+      ctx.globalAlpha = 0.22 + Math.sin(t * 22 + this.id) * 0.1;
+      part(sprites.enemyTint(this.def.sprite, '#ff6e1a', hiRes)[frame], dx, dy, size);
     }
     ctx.setTransform(m);
     if (sink > 0) {   // waterline ripple
-      const rw = Math.max(10, this.radius * 2.2);
-      ctx.globalAlpha = 0.35 + Math.sin(t * 4 + this.id) * 0.1;
-      blit(ctx, ringSprite(this.world.terrain.def.fluid === 'water' ? '#c8d8d4' : '#5a6650', 6), this.x + rx - rw / 2, this.y + size * 0.4 + ry - rw * 0.18, rw, rw * 0.36);
+      const rw = Math.max(12, this.radius * 2.4);
+      ctx.globalAlpha = 0.42 + Math.sin(t * 4 + this.id) * 0.1;
+      blit(ctx, ringSprite(this.world.terrain.def.fluid === 'water' ? '#d0e4e0' : '#68765a', 6), this.x + rx - rw / 2, this.y + size * 0.4 + ry - rw * 0.18, rw, rw * 0.36);
     }
     ctx.globalAlpha = 1;
-    // small hp bar for elites / damaged heavies
-    if ((this.elite || (this.def.heavy && !this.boss)) && this.hp < this.maxHp) {
-      const bw = Math.max(26, this.radius * 2), bx = this.x - bw / 2, by = this.y - size * 0.62 + bob;
-      ctx.fillStyle = 'rgba(10,8,8,0.75)'; ctx.fillRect(bx - 1, by - 1, bw + 2, 5);
-      ctx.fillStyle = this.elite ? '#c8a04a' : '#a8342c'; ctx.fillRect(bx, by, bw * (this.hp / this.maxHp), 3);
+    // crisp health bar for ANY damaged non-prop enemy (elites/heavies get wider gold/crimson bars)
+    if (!this.isProp && !this.boss && this.hp < this.maxHp) {
+      const big = this.elite || this.def.heavy;
+      const bw = big ? Math.max(30, this.radius * 2.1) : Math.max(20, this.radius * 1.6);
+      const bh = big ? 4 : 3;
+      const bx = this.x - bw / 2, by = this.y - size * 0.56 + bob;
+      ctx.fillStyle = '#09070d'; ctx.fillRect(bx - 1.5, by - 1.5, bw + 3, bh + 3);
+      ctx.fillStyle = '#2a1216'; ctx.fillRect(bx, by, bw, bh);
+      ctx.fillStyle = this.elite ? '#ffd448' : '#ff3a3a'; ctx.fillRect(bx, by, bw * clamp(this.hp / this.maxHp, 0, 1), bh);
     }
   }
 
   drawEmissive(ctx, t) {
     if (this.elite || this.boss) {
-      const r = this.radius * (this.boss ? 3 : 2.6);
-      ctx.globalAlpha = 0.28 + Math.sin(t * 4 + this.id) * 0.08;
-      blit(ctx, glowSprite(this.boss ? '#ff4a5a' : '#ffcc44'), this.x - r, this.y - r * 0.9, r * 2, r * 2);
+      const r = this.radius * (this.boss ? 3.4 : 2.8);
+      ctx.globalAlpha = (this.boss ? 0.36 : 0.32) + Math.sin(t * 4.5 + this.id) * 0.1;
+      blit(ctx, glowSprite(this.boss ? '#ff3a4e' : '#ffd248'), this.x - r, this.y - r * 0.9, r * 2, r * 2);
+      if (this.boss && this.def.undead) {
+        const er = this.radius * 2.4;
+        ctx.globalAlpha = 0.25 + Math.sin(t * 3 + 1.2) * 0.08;
+        blit(ctx, glowSprite('#38ff8c'), this.x - er, this.y - er * 1.1, er * 2, er * 2);
+      }
+    } else if (this.def.undead || this.ghostly) {
+      // subtle eerie emerald undead aura so skeletons & ghosts pop in dim lighting
+      const r = this.radius * 1.8;
+      ctx.globalAlpha = 0.16 + Math.sin(t * 4 + this.id) * 0.05;
+      blit(ctx, glowSprite(this.ghostly ? '#58ffd8' : '#46ff7a'), this.x - r, this.y - r * 1.1, r * 2, r * 2);
     }
     if (this.state.telegraphGlow) {
-      ctx.globalAlpha = 0.6;
-      const r = this.radius * 2.2;
-      blit(ctx, glowSprite('#ff3a3a'), this.x - r, this.y - r, r * 2, r * 2);
+      ctx.globalAlpha = 0.72;
+      const r = this.radius * 2.4;
+      blit(ctx, glowSprite('#ff3040'), this.x - r, this.y - r, r * 2, r * 2);
     }
     if (this.def.behavior === 'exploder' && this.state.armed) {
       const k = (Math.sin(t * 30) + 1) / 2;
-      ctx.globalAlpha = 0.5 + k * 0.5;
-      blit(ctx, glowSprite('#ffb030'), this.x - 18, this.y - 30, 36, 36);
+      ctx.globalAlpha = 0.55 + k * 0.45;
+      blit(ctx, glowSprite('#ffb830'), this.x - 22, this.y - 34, 44, 44);
     }
     ctx.globalAlpha = 1;
   }

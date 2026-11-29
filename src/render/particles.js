@@ -47,13 +47,25 @@ export class ParticleSystem {
     this.pool = [];
     this.active = [];
     this.quality = 1; // 0.5 on low quality
+    this.load = 1;    // runtime governor (0.35..1): trimmed while the frame rate sags, see adapt()
+    this.gzCount = 0; // live debris / gore particles (they linger on the ground), soft-capped
+    this.gzCap = 420;
+  }
+
+  /** Called once per rendered frame with the smoothed fps and the frame rate to hold (the display's,
+   *  capped at 60): fewer new particles while the game falls behind, recovering when it catches up. */
+  adapt(fps, target = 60) {
+    if (fps < target * 0.9) this.load = Math.max(0.35, this.load - 0.01);
+    else if (fps > target * 0.965) this.load = Math.min(1, this.load + 0.004);
   }
 
   setQuality(q) { this.quality = q === 'low' ? 0.45 : q === 'medium' ? 0.75 : 1; }
 
   /** Spawns a particle. Returns it (or null when saturated). */
   spawn(o) {
-    if (this.active.length >= this.max * this.quality) return null;
+    const q = this.quality * this.load;
+    if (this.active.length >= this.max * q) return null;
+    if (o.gz) { if (this.gzCount >= this.gzCap * q) return null; this.gzCount++; }
     const p = this.pool.pop() || {};
     p.x = o.x; p.y = o.y;
     p.vx = o.vx || 0; p.vy = o.vy || 0;
@@ -76,7 +88,7 @@ export class ParticleSystem {
 
   /** Radial burst helper. */
   burst(x, y, n, o) {
-    n = Math.max(1, Math.round(n * this.quality));
+    n = Math.max(1, Math.round(n * this.quality * this.load));
     const sMin = o.speedMin ?? 40, sMax = o.speedMax ?? 160;
     for (let i = 0; i < n; i++) {
       const a = o.angle !== undefined ? o.angle + (Math.random() - 0.5) * (o.spread ?? TAU) : Math.random() * TAU;
@@ -94,7 +106,7 @@ export class ParticleSystem {
     }
   }
 
-  clear() { for (const p of this.active) this.pool.push(p); this.active.length = 0; }
+  clear() { for (const p of this.active) this.pool.push(p); this.active.length = 0; this.gzCount = 0; }
 
   update(dt) {
     const arr = this.active;
@@ -103,7 +115,7 @@ export class ParticleSystem {
       const p = arr[i];
       if (p.delay > 0) { p.delay -= dt; arr[w++] = p; continue; }
       p.life -= dt;
-      if (p.life <= 0) { this.pool.push(p); continue; }
+      if (p.life <= 0) { if (p.gz) this.gzCount--; this.pool.push(p); continue; }
       if (p.gz) {
         if (!p.landed) {
           p.vz -= p.gz * dt; p.z += p.vz * dt;
@@ -132,6 +144,7 @@ export class ParticleSystem {
     const l = cam.left - 60, r = cam.right + 60, t = cam.top - 60, b = cam.bottom + 60;
     ctx.globalCompositeOperation = additive ? 'lighter' : 'source-over';
     const base = ctx.getTransform();
+    let turned = false;   // the transform is left rotated after a rotated sprite; reset lazily
     for (let i = 0; i < arr.length; i++) {
       const p = arr[i];
       if (p.add !== additive || p.delay > 0) continue;
@@ -143,6 +156,8 @@ export class ParticleSystem {
       const a = p.alpha * Math.max(0, fade);
       if (a <= 0.01 || size <= 0.1) continue;
       ctx.globalAlpha = a;
+      const turns = p.type === 1 || p.type === 5 || p.type === 7 || p.type === 9 || (p.type === 8 && !p.landed);
+      if (turned && !turns) { ctx.setTransform(base); turned = false; }
       switch (p.type) {
         case 0: { // glow
           const s = size * 2;
@@ -156,7 +171,7 @@ export class ParticleSystem {
           const wdt = p.width * (1 - k * 0.5) * 1.6;
           ctx.setTransform(base.a * c, base.a * s, -base.a * s, base.a * c, base.a * p.x + base.e, base.d * p.y + base.f);
           blit(ctx, shape('streak', p.color), -len, -wdt / 2, len + wdt * 0.5, wdt);
-          ctx.setTransform(base);
+          turned = true;
           break;
         }
         case 2: // dot
@@ -166,7 +181,7 @@ export class ParticleSystem {
           const c = Math.cos(p.rot), s = Math.sin(p.rot);
           ctx.setTransform(base.a * c, base.a * s, -base.a * s, base.a * c, base.a * p.x + base.e, base.d * py + base.f);
           blit(ctx, shape(p.type === 7 ? 'chunk' : 'flash', p.color), -size, -size, size * 2, size * 2);
-          ctx.setTransform(base);
+          turned = true;
           break;
         }
         case 8: { // drop: stretched along its motion while airborne, a round spot once landed
@@ -176,7 +191,7 @@ export class ParticleSystem {
           const c = p.vx / sp, s = vy2 / sp;
           ctx.setTransform(base.a * c, base.a * s, -base.a * s, base.a * c, base.a * p.x + base.e, base.d * py + base.f);
           blit(ctx, shape('drop', p.color), -len, -size * 0.6, len * 1.3, size * 1.2);
-          ctx.setTransform(base);
+          turned = true;
           break;
         }
         case 3: { // smoke
@@ -193,7 +208,7 @@ export class ParticleSystem {
           const c = Math.cos(p.rot), s = Math.sin(p.rot);
           ctx.setTransform(base.a * c, base.a * s, -base.a * s, base.a * c, base.a * p.x + base.e, base.d * py + base.f);
           blit(ctx, shape('shard', p.color), -size, -size * 0.5, size * 2, size);
-          ctx.setTransform(base);
+          turned = true;
           break;
         }
         case 6: // star sparkle
@@ -201,6 +216,7 @@ export class ParticleSystem {
           break;
       }
     }
+    if (turned) ctx.setTransform(base);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
   }

@@ -62,47 +62,58 @@ export class Effects {
    * the creature); mat: material from data/materials.js; wet: standing in water.
    */
   impact(x, y, angle, mat, power = 0.5, crit = false, wet = false) {
-    const P = this.p, k = Math.min(2, power) * (crit ? 1.6 : 1);
+    const P = this.p, k = Math.min(2.2, power) * (crit ? 1.85 : 1.15);
     const dir = angle === undefined ? rand(TAU) : angle;
-    P.spawn({ x: x + Math.cos(dir) * 3, y: y + Math.sin(dir) * 3, type: 'flash', color: crit ? '#ffe6b0' : '#f4ecdc', size: 6 + k * 4, size2: 3, life: crit ? 0.11 : 0.07, rot: rand(TAU), add: true });
-    if (mat.spark) P.burst(x, y, 2 + k * 3, { type: 'spark', color: ['#ffffff', mat.spark], speedMin: 160, speedMax: 380, life: 0.16, size: 3, width: 1.5, drag: 6, angle: dir, spread: 1.6 });
-    if (mat.blood) {
-      P.burst(x, y, 3 + k * 5, { type: 'drop', add: false, color: mat.blood, speedMin: 60, speedMax: 230 + k * 60, angle: dir, spread: 1.3, life: 1.1, size: 1.6, size2: 1.6, drag: 1.5, z: 8, vzMin: 40, vzMax: 150, gz: 620, vr: 0 });
-      if (!wet && (crit || Math.random() < 0.28)) this.stain(x + Math.cos(dir) * rand(6, 16), y + 8 + Math.sin(dir) * rand(4, 10), rand(4, 7) + k * 2.5, mat.stain, 0.55, dir);
+    // crisp comic impact star-flash + optional crit burst ring
+    P.spawn({ x: x + Math.cos(dir) * 3, y: y + Math.sin(dir) * 3, type: 'flash', color: crit ? '#ffe858' : '#ffffff', size: 9 + k * 5.5, size2: 3, life: crit ? 0.14 : 0.085, rot: rand(TAU), add: true });
+    if (crit) {
+      P.spawn({ x, y, type: 'ring', add: true, color: '#ffe048', size: 6, size2: 34 + k * 8, width: 3.5, life: 0.22, drag: 0 });
+      P.burst(x, y, 7, { type: 'spark', color: ['#ffffff', '#ffe048', '#ff9a2e'], speedMin: 200, speedMax: 440, life: 0.22, size: 4, width: 2.2, drag: 5, angle: dir, spread: 2.4 });
     }
-    if (mat.chips) P.burst(x, y, 1 + k * 3, { type: 'chunk', add: false, color: mat.chips, speedMin: 50, speedMax: 190, angle: dir, spread: 1.8, life: 1.0, size: 1.5, size2: 1.5, drag: 1.5, z: 8, vzMin: 60, vzMax: 180, gz: 620 });
-    if (mat.dust) P.burst(x, y, 1 + k, { type: 'smoke', add: false, color: mat.dust, speedMin: 20, speedMax: 70, angle: dir, spread: 2, life: 0.5, size: 4, size2: 11, drag: 4 });
-    if (mat.mist) P.burst(x, y, 2 + k * 2, { type: 'glow', color: mat.mist, speedMin: 30, speedMax: 110, angle: dir, spread: 2.2, life: 0.35, size: 5, size2: 1, drag: 4 });
-    if (mat.embers) P.burst(x, y, 2 + k * 3, { type: 'glow', color: mat.embers, speedMin: 40, speedMax: 160, angle: dir, spread: 2, life: 0.5, size: 2.5, size2: 0.5, drag: 3, vy: -40 });
-    if (mat.glow) P.spawn({ x, y, type: 'glow', color: mat.glow, size: 10 + k * 6, size2: 2, life: 0.15 });
-    if (wet) this.splash(x, y + 8, 'rgba(190,210,205,0.9)', 0.5);
+    if (mat.spark) P.burst(x, y, 3 + k * 3.5, { type: 'spark', color: ['#ffffff', mat.spark], speedMin: 170, speedMax: 410, life: 0.18, size: 3.5, width: 1.8, drag: 6, angle: dir, spread: 1.7 });
+    if (mat.blood) {
+      P.burst(x, y, 4 + k * 5.5, { type: 'drop', add: false, color: mat.blood, speedMin: 70, speedMax: 250 + k * 65, angle: dir, spread: 1.4, life: 1.1, size: 1.8, size2: 1.8, drag: 1.5, z: 8, vzMin: 45, vzMax: 165, gz: 620, vr: 0 });
+      if (!wet && (crit || Math.random() < 0.32)) this.stain(x + Math.cos(dir) * rand(6, 16), y + 8 + Math.sin(dir) * rand(4, 10), rand(4, 8) + k * 2.5, mat.stain, 0.58, dir);
+    }
+    if (mat.chips) P.burst(x, y, 2 + k * 3.5, { type: 'chunk', add: false, color: mat.chips, speedMin: 60, speedMax: 220, angle: dir, spread: 1.9, life: 1.0, size: 2.0, size2: 1.8, drag: 1.4, z: 8, vzMin: 70, vzMax: 200, gz: 620 });
+    if (mat.dust) P.burst(x, y, 2 + k * 1.4, { type: 'smoke', add: false, color: mat.dust, speedMin: 22, speedMax: 85, angle: dir, spread: 2.2, life: 0.55, size: 5.5, size2: 14, drag: 3.8 });
+    if (mat.mist) P.burst(x, y, 3 + k * 2.5, { type: 'glow', color: mat.mist, speedMin: 35, speedMax: 130, angle: dir, spread: 2.4, life: 0.38, size: 6, size2: 1, drag: 3.8 });
+    if (mat.embers) P.burst(x, y, 3 + k * 3.5, { type: 'glow', color: mat.embers, speedMin: 45, speedMax: 185, angle: dir, spread: 2.1, life: 0.52, size: 3.0, size2: 0.5, drag: 2.8, vy: -45 });
+    if (mat.glow) P.spawn({ x, y, type: 'glow', color: mat.glow, size: 14 + k * 7, size2: 2, life: 0.18 });
+    if (wet) this.splash(x, y + 8, 'rgba(190,220,215,0.92)', 0.55);
   }
 
-  /** A creature dying: gibs, spray, a lasting stain and a toppling corpse (corpse built by World). */
+  /** A creature dying: gibs, bone-shatter dust clouds, pop ring, stain and toppling corpse. */
   kill(e, mat, big = false, angle, wet = false) {
-    const P = this.p, r = e.radius * (big ? 1.4 : 1), x = e.x, y = e.y - 6;
+    const P = this.p, r = e.radius * (big ? 1.5 : 1.12), x = e.x, y = e.y - 6;
     const dir = angle === undefined ? rand(TAU) : angle;
-    const n = big ? 2.4 : 1;
+    const n = big ? 2.6 : 1.25;
+    // crisp comic kill pop-flash + expanding ring for tactile satisfaction
+    P.spawn({ x, y, type: 'flash', color: big ? '#ffe878' : '#fff6de', size: r * (big ? 1.5 : 0.95), size2: r * 0.3, life: big ? 0.16 : 0.09, rot: rand(TAU), add: true });
+    P.spawn({ x, y: y + 4, type: 'ring', add: true, color: e.def.undead ? '#58ff8a' : (big ? '#ffd852' : '#ff9878'), size: r * 0.35, size2: r * (big ? 2.6 : 1.75), width: big ? 4 : 2.4, life: big ? 0.36 : 0.22, drag: 0 });
     if (mat.blood) {
-      P.burst(x, y, 10 * n, { type: 'drop', add: false, color: mat.blood, speedMin: 50, speedMax: 260 * Math.sqrt(n), angle: dir, spread: 3.4, life: 1.4, size: 1.8, size2: 1.8, drag: 1.4, z: 10, vz: 0, gz: 620, vzMin: 60, vzMax: 200 });
+      P.burst(x, y, 10 * n, { type: 'drop', add: false, color: mat.blood, speedMin: 55, speedMax: 270 * Math.sqrt(n), angle: dir, spread: 3.6, life: 1.4, size: 2.0, size2: 2.0, drag: 1.4, z: 10, vz: 0, gz: 620, vzMin: 65, vzMax: 210 });
       if (!wet) this.stain(x + Math.cos(dir) * r * 0.5, y + 12, r * (big ? 1.5 : 1.0), mat.stain, 0.62, dir);
     }
     if (mat.chips) {
-      P.burst(x, y, 6 * n, { type: 'chunk', add: false, color: mat.chips, speedMin: 50, speedMax: 220, angle: dir, spread: 4, life: 1.6, size: 2, size2: 2, drag: 1.2, z: 10, gz: 620, vzMin: 80, vzMax: 240 });
+      P.burst(x, y, 7 * n, { type: 'chunk', add: false, color: mat.chips, speedMin: 60, speedMax: 250, angle: dir, spread: 4.4, life: 1.6, size: 2.5, size2: 2.2, drag: 1.2, z: 10, gz: 620, vzMin: 95, vzMax: 260 });
     }
-    if (mat.dust) P.burst(x, y + 6, 4 * n, { type: 'smoke', add: false, color: mat.dust, speedMin: 20, speedMax: 90, life: 0.9, size: r * 0.5, size2: r * 1.3, drag: 3 });
+    if (mat.dust) P.burst(x, y + 6, 6 * n, { type: 'smoke', add: false, color: mat.dust, speedMin: 22, speedMax: 105, life: 0.95, size: r * 0.65, size2: r * 1.55, drag: 2.8 });
+    if (e.def.undead) {
+      // spectral emerald ectoplasm sparks bursting from shattered skeletons/undead
+      P.burst(x, y, 6 * n, { type: 'glow', color: ['#52ff88', '#b8ffd0'], speedMin: 35, speedMax: 145, life: 0.55, size: 5.5, size2: 1, drag: 2.5, vy: -35 });
+    }
     if (mat.mist) {
-      P.burst(x, y, 8 * n, { type: 'glow', color: mat.mist, speedMin: 20, speedMax: 90, life: 0.8, size: 6, size2: 2, drag: 2, vy: -40 });
-      P.spawn({ x, y, type: 'ring', add: true, color: mat.mist, size: r * 0.4, size2: r * 2, width: 2, life: 0.35, drag: 0 });
+      P.burst(x, y, 9 * n, { type: 'glow', color: mat.mist, speedMin: 25, speedMax: 110, life: 0.8, size: 6.5, size2: 2, drag: 2, vy: -45 });
+      P.spawn({ x, y, type: 'ring', add: true, color: mat.mist, size: r * 0.4, size2: r * 2.2, width: 2.5, life: 0.36, drag: 0 });
     }
-    if (mat.embers) P.burst(x, y, 7 * n, { type: 'glow', color: mat.embers, speedMin: 40, speedMax: 200, life: 0.8, size: 2.6, size2: 0.4, drag: 2.5, vy: -50 });
-    if (mat.glow) P.spawn({ x, y, type: 'glow', color: mat.glow, size: r * 2, size2: r * 0.3, life: 0.3 });
-    if (mat.spark && big) P.burst(x, y, 8, { type: 'spark', color: ['#ffffff', mat.spark], speedMin: 120, speedMax: 360, life: 0.25, size: 3, width: 2, drag: 5 });
+    if (mat.embers) P.burst(x, y, 8 * n, { type: 'glow', color: mat.embers, speedMin: 45, speedMax: 220, life: 0.85, size: 3.0, size2: 0.4, drag: 2.4, vy: -55 });
+    if (mat.glow) P.spawn({ x, y, type: 'glow', color: mat.glow, size: r * 2.2, size2: r * 0.3, life: 0.32 });
+    if (mat.spark && big) P.burst(x, y, 12, { type: 'spark', color: ['#ffffff', mat.spark], speedMin: 140, speedMax: 420, life: 0.28, size: 3.8, width: 2.2, drag: 4.5 });
     if (big) {
-      P.spawn({ x, y, type: 'flash', color: '#fff0d0', size: r * 1.2, size2: r * 0.4, life: 0.14, rot: rand(TAU), add: true });
-      P.burst(x, y + 6, 8, { type: 'smoke', add: false, color: 'rgba(40,34,32,0.5)', speedMin: 20, speedMax: 90, life: 1.0, size: r * 0.6, size2: r * 1.5, drag: 3 });
+      P.burst(x, y + 6, 10, { type: 'smoke', add: false, color: 'rgba(40,34,32,0.55)', speedMin: 24, speedMax: 105, life: 1.0, size: r * 0.65, size2: r * 1.6, drag: 2.8 });
     }
-    if (wet) this.splash(x, y + 10, 'rgba(190,210,205,0.9)', big ? 1.4 : 0.9);
+    if (wet) this.splash(x, y + 10, 'rgba(190,220,215,0.92)', big ? 1.45 : 0.95);
   }
 
   /** Legacy death effect (kept for callers that pass colours). */
@@ -214,15 +225,18 @@ export class Effects {
 
   /** Ground layer (before entities): stains, scorch decals and corpses. */
   drawGround(ctx, cam) {
+    // the world transform is a plain scale + translate, so each stain's matrix is composed by hand
+    // (no getTransform() allocation per stain)
+    const m = ctx.getTransform();
     for (const s of this.stains) {
       if (cam && !cam.inView(s.x, s.y, s.r * 2)) continue;
       ctx.globalAlpha = s.a * Math.min(1, s.life / 5);
       const r = s.r * (0.6 + 0.4 * s.grow) * 1.3;
-      const c = Math.cos(s.rot), sn = Math.sin(s.rot), m = ctx.getTransform();
-      ctx.transform(c * s.stretch, sn * s.stretch * 0.7, -sn, c * 0.7, s.x, s.y);
+      const c = Math.cos(s.rot), sn = Math.sin(s.rot);
+      ctx.setTransform(m.a * c * s.stretch, m.d * sn * s.stretch * 0.7, -m.a * sn, m.d * c * 0.7, m.a * s.x + m.e, m.d * s.y + m.f);
       blit(ctx, s.e, -r, -r, r * 2, r * 2);
-      ctx.setTransform(m);
     }
+    ctx.setTransform(m);
     for (const d of this.decals) {
       ctx.globalAlpha = Math.min(1, d.life / 1.2);
       blit(ctx, softCircle(d.color), d.x - d.r, d.y - d.r * 0.7, d.r * 2, d.r * 1.4);

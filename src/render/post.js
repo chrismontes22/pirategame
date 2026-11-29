@@ -60,9 +60,9 @@ void main() {
 }`;
 
 export const GRADES = {
-  shores: { sat: 0.86, contrast: 0.32, shadow: [-0.012, 0.004, 0.03], high: [0.03, 0.014, -0.012], bloom: 0.55, thr: 0.7, grain: 0.035, exposure: 1.0 },
-  cove: { sat: 0.74, contrast: 0.28, shadow: [-0.012, 0.01, 0.04], high: [0.0, 0.012, 0.018], bloom: 0.75, thr: 0.55, grain: 0.045, exposure: 1.04 },
-  caldera: { sat: 0.84, contrast: 0.34, shadow: [0.02, -0.004, 0.012], high: [0.03, 0.01, -0.02], bloom: 0.6, thr: 0.68, grain: 0.04, exposure: 1.0 },
+  shores: { sat: 1.18, contrast: 0.28, shadow: [-0.022, 0.012, 0.036], high: [0.036, 0.018, -0.012], bloom: 0.72, thr: 0.60, grain: 0.022, exposure: 1.08 },
+  cove: { sat: 1.14, contrast: 0.26, shadow: [-0.024, 0.020, 0.045], high: [0.010, 0.026, 0.024], bloom: 0.88, thr: 0.50, grain: 0.026, exposure: 1.12 },
+  caldera: { sat: 1.20, contrast: 0.30, shadow: [0.022, -0.006, 0.018], high: [0.042, 0.018, -0.018], bloom: 0.78, thr: 0.58, grain: 0.024, exposure: 1.08 },
 };
 
 export class PostFX {
@@ -89,6 +89,7 @@ export class PostFX {
     const prog = (fs) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name] = gl.getUniformLocation(p, a.name); } return { p, u }; };
     this.pBright = prog(FS_BRIGHT); this.pBlur = prog(FS_BLUR); this.pFinal = prog(FS_FINAL);
     const tex = () => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t; };
+    this._tex = tex;
     this.tSrc = tex();
     this.rt = [0, 1].map(() => { const t = tex(); const f = gl.createFramebuffer(); return { t, f, w: 0, h: 0 }; });
     c.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.enabled = false; c.style.display = 'none'; });
@@ -117,7 +118,13 @@ export class PostFX {
     const gl = this.gl, src = this.src, w = src.width, h = src.height, G = this.grade;
     this._size(w, h);
     gl.bindTexture(gl.TEXTURE_2D, this.tSrc);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+    // immutable storage allocated once per size; each frame only copies the pixels into it
+    if (this._srcW !== w || this._srcH !== h) {
+      if (this._srcW) { gl.deleteTexture(this.tSrc); this.tSrc = this._tex(); gl.bindTexture(gl.TEXTURE_2D, this.tSrc); }
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h);
+      this._srcW = w; this._srcH = h;
+    }
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, src);
     const [A, B] = this.rt;
     // bright pass, quarter resolution
     gl.bindFramebuffer(gl.FRAMEBUFFER, A.f); gl.viewport(0, 0, A.w, A.h);

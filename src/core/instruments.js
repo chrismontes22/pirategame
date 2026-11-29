@@ -54,13 +54,41 @@ export const INST = {
       vib: [5.4, o.vib ?? 14, 0.2, 0.6], pan: o.pan ?? 0, to });
   },
 
-  /** Folk fiddle: two saws, quick bow attack, strong delayed vibrato, slides from the previous note. */
+  /** Folk fiddle: two saws, crisp lively bow attack, rich vibrato, slides from previous note. */
   fiddle(R, to, t, m, dur, vel, o = {}) {
     const f = mtof(m), from = o.from ? mtof(o.from) : 0;
-    return R.tone({ t, f: from || f, f2: from ? f : 0, gt: 0.04, type: 'sawtooth', det: [-4, 4], g: 0.075 * vel * (o.g ?? 1),
-      a: o.a ?? 0.03, dur, s: 0.8, dk: 0.25, rel: o.rel ?? 0.12,
-      lp: [Math.min(8000, f * 7), Math.min(6000, f * 5), 0.8, 0.08], vib: [6, o.vib ?? 16, o.vibDelay ?? 0.14, 0.2],
-      pan: o.pan ?? -0.12, to });
+    return R.tone({ t, f: from || f, f2: from ? f : 0, gt: 0.032, type: 'sawtooth', det: [-5, 5], g: 0.095 * vel * (o.g ?? 1),
+      a: o.a ?? 0.018, dur, s: 0.84, dk: 0.2, rel: o.rel ?? 0.1,
+      lp: [Math.min(10000, f * 9), Math.min(7500, f * 6.5), 0.9, 0.06], vib: [6.2, o.vib ?? 14, o.vibDelay ?? 0.12, 0.18],
+      pan: o.pan ?? -0.15, to });
+  },
+
+  /** Pirate concertina / squeezebox: lively detuned reeds with warm woody bite — unmistakable shanty energy! */
+  concertina(R, to, t, m, dur, vel, o = {}) {
+    const f = mtof(m);
+    R.tone({ t, f, type: 'sawtooth', det: [-12, 0, 12], g: 0.062 * vel * (o.g ?? 1),
+      a: o.a ?? 0.014, dur, s: 0.85, dk: 0.12, rel: o.rel ?? 0.09,
+      lp: [Math.min(7200, f * 7.5), Math.min(4800, f * 5), 1.1, 0.07],
+      bp: [1550, null, 0.85], pan: o.pan ?? 0.22, to });
+    return R.tone({ t, f: f * 2, type: 'triangle', det: [-6, 6], g: 0.035 * vel * (o.g ?? 1),
+      a: 0.012, dur, s: 0.75, rel: o.rel ?? 0.08, pan: o.pan ?? 0.22, to });
+  },
+
+  /** Plucked folk lute / bouzouki: snappy driving chords and swashbuckling off-beat strums. */
+  lute(R, to, t, m, dur, vel, o = {}) {
+    const f = mtof(m), pan = o.pan ?? regPan(m, 0.38);
+    R.click(t, 0.06 * vel, 3800, { to, pan });
+    R.tone({ t, f, type: 'sawtooth', det: [-3, 3], g: 0.085 * vel * (o.g ?? 1), a: 0.002, d: o.d ?? 0.36,
+      lp: [Math.min(7800, f * 10), Math.min(1800, f * 2.2), 1.1, 0.14], to, pan });
+    return R.tone({ t, f: f * 2, type: 'triangle', g: 0.045 * vel * (o.g ?? 1), a: 0.002, d: 0.2, to, pan });
+  },
+
+  /** Tight ship-deck marching snare & crew clap: crisp crack so pirate grooves slap! */
+  snare(R, to, t, m, dur, vel, o = {}) {
+    const pan = o.pan ?? 0.08;
+    R.click(t, 0.42 * vel, 2600, { to, pan });
+    R.thump(t, 210, 125, 0.03, 0.095, 0.58 * vel, { to, h2: 0.15, pan });
+    return R.noise({ t, c: 'white', a: 0.0008, d: 0.15, g: 0.42 * vel, bp: [3200, 1800, 0.9, 0.12], to, pan });
   },
 
   /** Hurdy-gurdy drone string: nasal saw drone. */

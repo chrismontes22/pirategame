@@ -57,9 +57,14 @@ export class Game {
   }
 
   loop(now) {
-    const dt = Math.min(0.1, (now - this.last) / 1000);
+    let dt = Math.min(0.1, (now - this.last) / 1000);
+    // rAF timestamps jitter by a millisecond or two; snapping near-60 Hz frames to the fixed step
+    // keeps one simulation step per displayed frame instead of an occasional 0 / 2 (visible stutter)
+    if (Math.abs(dt - CONFIG.FIXED_DT) < 0.002) dt = CONFIG.FIXED_DT;
     this.last = now;
     if (dt > 0) this.fps = this.fps * 0.95 + (1 / dt) * 0.05;
+    // the best sustained rate seen approximates the display refresh (60, 50, 144...); decays slowly
+    this.fpsPeak = Math.max(this.fps, (this.fpsPeak || 60) * 0.99995);
     this.input.update(now);
     const w = this.world;
     try {
@@ -78,6 +83,7 @@ export class Game {
           if (steps >= CONFIG.MAX_STEPS_PER_FRAME) this.acc = 0;
         }
       } else this.acc = 0;
+      if (w && this.state === 'playing') w.particles.adapt(this.fps, Math.min(60, this.fpsPeak));
       if (this.world) this.world.render(this.renderer);
       else this.backdrop.render(dt);
       this.renderer.present(now / 1000);

@@ -7,7 +7,7 @@ export const STAGES = {
     id: 'shores', name: 'Shipwreck Shores', order: 1, difficulty: 1,
     desc: 'A sun-scorched beach littered with wrecks. The dead crews are restless.',
     terrain: 'shores', music: 'shores', weather: 'clouds',
-    ambient: '#fff0dc', ambientNight: '#b08a8a', lightStrength: 0.25, vignette: 0.45,
+    ambient: '#8ca8b8', ambientNight: '#526280', lightStrength: 0.75, vignette: 0.52,
     hpMult: 1, damageMult: 1, xpMult: 1, goldMult: 1,
     randomEvents: ['shrine', 'treasure', 'barrage', 'goldenCrab', 'shrine', 'treasure'],
     props: ['barrel', 'crate'],

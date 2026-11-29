@@ -332,15 +332,15 @@ function tricorn(ctx, x, y, w, col, trim, tilt) {
  *  edges in a darker shade of the local colour instead of ink outlines,
  *  subtle grain and wear. Saturated colour only on small emissive accents.
  * ========================================================================= */
-const SHADE = '#12151c';     // cool, desaturated shadow
-const KEY = '#efe4cc';       // warm key light
+const SHADE = '#10121e';     // rich deep comic shadow
+const KEY = '#fff5dc';       // bright warm key light
 const dk = (c, t) => mix(c, SHADE, t);
 const lt = (c, t) => mix(c, KEY, t);
-const SOUL = '#86f2c8';      // cursed teal-green pinpoints
-const AGED = '#b5a785';      // aged, grimy bone
-const IRON = '#4a4a4c';
-const RUST = '#7a4a30';
-const BRASS = '#8c7442';
+const SOUL = '#4eff7a';      // vivid cursed emerald glow (undead eyes)
+const AGED = '#efe7cf';      // high-contrast ivory-bone so skeletons pop off dark ground
+const IRON = '#6c7686';
+const RUST = '#b45a32';
+const BRASS = '#f0be48';
 
 // deterministic noise so every frame paints the same wear
 let _s = 1;
@@ -377,10 +377,10 @@ function cyl(ctx, base, x1, y1, x2, y2, r, hi, lo) {
   g.addColorStop(1, dk(base, lo === undefined ? 0.5 : lo));
   return g;
 }
-// thin edge in a darker shade of the local colour
+// crisp dark comic ink edge so every form and limb pops cleanly
 function rim(ctx, base, w, a) {
-  ctx.lineWidth = w === undefined ? 0.5 : w;
-  ctx.strokeStyle = rgba(dk(base, 0.7), a === undefined ? 0.55 : a);
+  ctx.lineWidth = w === undefined ? 0.78 : Math.max(0.55, w * 1.35);
+  ctx.strokeStyle = 'rgba(11,8,16,' + (a === undefined ? 0.88 : Math.min(0.95, a * 1.25)) + ')';
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   ctx.stroke();
 }
@@ -428,11 +428,12 @@ function line(ctx, pts, w, col, a) {
   ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke();
 }
 function cline(ctx, pts, w, col, a) { curve(ctx, pts); ctx.lineWidth = w; ctx.strokeStyle = a === undefined ? col : rgba(col, a); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke(); }
-// small emissive pinpoint (undead eyes, embers) with a tight glow
+// vivid emissive pinpoint (undead emerald eyes, molten embers) with bright halo
 function ember(ctx, x, y, r, col, halo) {
-  soft(ctx, x, y, r * (halo || 3), r * (halo || 3), col, 0.45);
-  circ(ctx, x, y, r); ctx.fillStyle = col; ctx.fill();
-  circ(ctx, x, y, r * 0.45); ctx.fillStyle = lt(col, 0.75); ctx.fill();
+  const rr = r * 1.55;
+  soft(ctx, x, y, rr * (halo || 3.4), rr * (halo || 3.4), col, 0.78);
+  circ(ctx, x, y, rr); ctx.fillStyle = col; ctx.fill();
+  circ(ctx, x, y, rr * 0.55); ctx.fillStyle = '#ffffff'; ctx.fill();
 }
 // wet bead eye (living creatures)
 function bead(ctx, x, y, r) {
@@ -598,10 +599,10 @@ function crabBody(ctx, f, P) {
   return cy;
 }
 function drawCrab(ctx, f) {
-  crabBody(ctx, f, { shell: '#7c4a34', leg: '#6b3f2e', claw: '#82503a', tip: '#231816', belly: '#a38b70', seed: 11 });
+  crabBody(ctx, f, { shell: '#e04832', leg: '#bf3424', claw: '#ef5838', tip: '#221210', belly: '#f2dcb8', seed: 11 });
 }
 function drawGoldCrab(ctx, f) {
-  const P = { shell: '#8a6a2c', leg: '#5e4824', claw: '#9a7832', tip: '#2a2014', belly: '#8c7a58', seed: 21 };
+  const P = { shell: '#f4c43a', leg: '#c89222', claw: '#ffd84e', tip: '#422c10', belly: '#f4e0a8', seed: 21 };
   P.extra = (cy) => {
     seed(77);
     // verdigris and grime in the hollows
@@ -648,7 +649,7 @@ function drawGoldCrab(ctx, f) {
 /* ================================== RAT ================================== */
 function drawRat(ctx, f) {
   const p = f / 4 * TAU, s = Math.sin(p), c = Math.cos(p);
-  const fur = '#4d443b', furL = '#6e6152', belly = '#80715f', skin = '#8e706a';
+  const fur = '#7d6a5c', furL = '#ad9682', belly = '#ccb89e', skin = '#d49a90';
   const stretch = c * 0.6;                     // bounding gait: stretch / gather
   const bob = -Math.abs(s) * 0.5;
   const by = 2.6 + bob;
@@ -875,7 +876,7 @@ function cutlass(ctx, x, y, a, L) {
 function drawSwab(ctx, f) {
   const g = gait(f), bob = g.bob * 0.55, c = g.c;
   const G = 13.4;
-  const linen = '#8e8672', stripe = '#4b5366', trou = '#3c3a33', band = '#6a2c26';
+  const linen = '#e8dfc8', stripe = '#2a5490', trou = '#323a4a', band = '#d9322c';
   const head = [3.0, -12.2 + bob], s = 4.7;
   // bandana tails stream behind
   const fl = [0, 0.5, 0.15, -0.4][f];
@@ -1024,7 +1025,7 @@ function drawMusketeer(ctx, f) {
   ctx.translate(0, 0.8);
   const g = gait(f), bob = g.bob * 0.45, c = g.c * 0.8;
   const G = 13.6;
-  const coat = '#2d3546', lining = '#5b3a32', boot = '#2a2420', belt = '#4a3526';
+  const coat = '#2a548e', lining = '#b8322e', boot = '#241e1a', belt = '#6c482c';
   const head = [2.6, -12.4 + bob], s = 4.6;
   // coat tails behind the legs
   const tsw = [0, 0.5, 0, -0.5][f];
@@ -1198,7 +1199,7 @@ function drawDrowned(ctx, f) {
   ctx.translate(0, 0.6);
   const g = gait(f), bob = g.bob * 0.5, c = g.c * 0.7;
   const G = 14.6;
-  const skin = '#8b9d93', skinD = '#677870', bruise = '#6c6170', wool = '#3e4548', trou = '#46483f', kelp = '#4c5a34';
+  const skin = '#6ec8a8', skinD = '#44927c', bruise = '#546888', wool = '#2a4a5e', trou = '#364844', kelp = '#4ca648';
   const sway = [0, 0.3, 0, -0.3][f];
   // far arm hanging, bloated
   const shF = [-0.6 + sway, -8.0 + bob], hF = [7.4 + c * 0.6, -6.4 + bob];
@@ -1316,7 +1317,7 @@ function chainS(ctx, pts, s, col) {
 function drawBrute(ctx, f) {
   const g = gait(f), bob = g.bob * 0.8, c = g.c;
   const G = 20.4;
-  const skin = '#646a58', skinD = '#4d5246', bruise = '#5e5562', leather = '#3c2c22', trou = '#38352f', iron = '#47484a';
+  const skin = '#72a866', skinD = '#4a7644', bruise = '#5e5a7c', leather = '#6a4428', trou = '#383c48', iron = '#808a98';
   const roll = [0, 0.4, 0, -0.4][f];
   // far arm: massive, hanging fist
   const shF = [-5.2, -11.0 + bob], fF = [-4.0 + c * 2.2, 3.6 + bob];
@@ -1442,7 +1443,7 @@ function drawBrute(ctx, f) {
 /* ================================= SIREN ================================= */
 function drawSiren(ctx, f) {
   const p = f / 4 * TAU, s = Math.sin(p), c = Math.cos(p);
-  const skin = '#8d9c92', skinD = '#68766f', hair = '#1f2627', scale = '#3d5856', belly = '#7f8a74', fin = '#41535c', shawl = '#2c2832', orb = '#8ff0d4';
+  const skin = '#8ee4d2', skinD = '#54a89c', hair = '#183644', scale = '#209890', belly = '#9ae0b8', fin = '#38c8d8', shawl = '#3e2c5c', orb = '#5affea';
   const bob = s * 0.5;
   // tail fin and coils on the ground, behind the body
   const tail = spine(0.6, 1.4 + bob, Math.PI * 0.44, 27, 22, 2.5, 0.2, p, 2.4);

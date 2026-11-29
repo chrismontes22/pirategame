@@ -31,7 +31,10 @@ export class Renderer {
     this.camera.setViewport(cssW, cssH);
     this._vignette = null;
     this.ctx.imageSmoothingEnabled = true;
-    this.ctx.imageSmoothingQuality = 'high';
+    // 'low' = plain bilinear. 'medium'/'high' make Chrome build mipmaps for every downscaled
+    // atlas draw and re-copy each 1024px atlas page every frame: ~3x slower on integrated GPUs.
+    // Sprites are baked close to their on-screen size, so bilinear looks the same.
+    this.ctx.imageSmoothingQuality = 'low';
     for (const fn of this.listeners) fn(cssW, cssH);
   }
 

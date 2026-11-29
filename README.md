@@ -60,6 +60,11 @@ When you're not aiming manually, aimed weapons swing or fire at the nearest enem
 - **Presentation:** grounded, painterly art direction (realistic proportions, no ink outlines, muted palette),
   dynamic lighting with glowing emissives, a cinematic post-processing pass (bloom, filmic grade, film
   grain, hurt fringing), weather, and full controller and mouse support with rumble.
+- **Living heroes:** each captain has a 3/4-view face with a signature look and mood (Mara's smirk, Bartley's
+  singed brows and gold tooth, Ishi's eyepatch, Jack's scar...) plus blink, wince, shout and grin expressions,
+  shown large in the HUD portrait. Procedural animation covers breathing, a run cycle with secondary motion,
+  weapon swings / recoil timed to the signature weapon, idle weapon flourishes, dash lunges, hit flinches and
+  an ability shout.
 - **Score and sound:** a dark orchestral-folk score (strings, low brass, choir, taiko, fiddle and hurdy-gurdy)
   synthesised and rendered offline in the background at startup, with an intensity layer that rises with the
   fight; layered, physical sound effects (impact transient, body thump, material texture) for every hit and kill.
@@ -93,6 +98,8 @@ src/
     background.js           chunked ground, animated liquids, shoreline wash, props and canopies
     terrain.js, props.js    per-stage ground decor, canopy sprites and standing props
     post.js                 cinematic post-processing overlay (falls back to plain 2D if WebGL2 is missing)
+    characterArt.js         vector hero art: body, 3/4 faces and expressions, weapon arm, animation poses
+    heroSprite.js           in-game cache of baked hero body poses (the weapon arm is drawn live on top)
   ui/                       DOM UI: UI manager, focus navigation (gamepad and keyboard), HUD, widgets, screens/
   debug/autotest.js         development bot and smoke tests (only loaded with ?autotest)
 ```
@@ -110,6 +117,18 @@ and `menu&screen=shop|codex|ach|settings|chars|stages`.
 Other development pages: `src/debug/gallery.html` renders every hero and creature large (`scale=`, `bg=`,
 `only=`, `frame=`), and `src/debug/terrain.html?stage=shores&debug` previews a stage's terrain and checks that the
 shader and the collision field agree. Add `nopost` to any game URL to bypass post-processing.
+
+### Performance notes
+
+The game targets 60 fps on integrated GPUs (measured on Intel Iris Xe at 1080p). Things that matter in Chrome/Edge:
+
+- The main canvas uses `imageSmoothingQuality = 'low'` (bilinear). 'medium'/'high' make Chrome rebuild
+  mipmaps of the 1024 px atlas pages every frame, which cost ~3x the frame time.
+- Avoid redrawing complex vector art every frame: the hero body is baked per pose (`heroSprite.js`) and
+  everything else is atlas sprites. Don't modify a canvas that was just drawn from (copy-on-write).
+- The particle system trims spawns when the frame rate sags (`ParticleSystem.adapt`).
+- The terrain shader is compiled per stage; one program with all three biomes took D3D11 10-25 s to compile
+  on a cold shader cache.
 
 The terrain shader needs WebGL2 (every current desktop browser); without it the game falls back to a simpler
 CPU-painted ground and no post-processing. *Settings → Video* can turn off post-processing and hit-stop.

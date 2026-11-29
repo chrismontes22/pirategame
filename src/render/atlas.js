@@ -48,6 +48,37 @@ export function bakeSilhouette(src, color) {
   });
 }
 
+/**
+ * Wraps a baked sprite in a crisp hand-inked dark comic outline (plus an optional subtle
+ * upper-left rim light) so every character, enemy, boss and item pops cleanly off the terrain.
+ */
+export function bakeOutlined(src, outlineColor = '#0c0812', thickness = 2.6, rimColor = null) {
+  const pad = Math.ceil(thickness) + 2;
+  const w = src.w + pad * 2, h = src.h + pad * 2;
+  const sil = bakeSilhouette(src, outlineColor);
+  const rimSil = rimColor ? bakeSilhouette(src, rimColor) : null;
+  return bake(w, h, (g) => {
+    // optional subtle coloured glow/rim halo behind the ink contour
+    if (rimSil) {
+      const r = thickness * 1.45;
+      g.globalAlpha = 0.55;
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        g.drawImage(rimSil.c, rimSil.x, rimSil.y, rimSil.w, rimSil.h, pad + Math.cos(a) * r, pad + Math.sin(a) * r, src.w, src.h);
+      }
+      g.globalAlpha = 1;
+    }
+    // 12-sample circular dilation for a smooth, crisp comic ink contour
+    const steps = 12;
+    for (let i = 0; i < steps; i++) {
+      const a = (i / steps) * Math.PI * 2;
+      g.drawImage(sil.c, sil.x, sil.y, sil.w, sil.h, pad + Math.cos(a) * thickness, pad + Math.sin(a) * thickness, src.w, src.h);
+    }
+    // main sprite on top
+    g.drawImage(src.c, src.x, src.y, src.w, src.h, pad, pad, src.w, src.h);
+  });
+}
+
 /** drawImage for atlas entries. */
 export function blit(ctx, e, dx, dy, dw, dh) {
   ctx.drawImage(e.c, e.x, e.y, e.w, e.h, dx, dy, dw, dh);

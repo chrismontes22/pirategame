@@ -5,8 +5,8 @@ import { glowSprite, getShadowSprite } from '../render/glow.js';
 // Things lying on the ground: XP gems, gold, food, power-ups and treasure chests.
 export const gemSprite = (v) => (v < 3 ? 'gem1' : v < 10 ? 'gem2' : v < 40 ? 'gem3' : 'gem4');
 const GLOW = {
-  gem1: '#6fc8bc', gem2: '#8cc87a', gem3: '#d0645a', gem4: '#e0b064', coin: '#d8b066', bigCoin: '#d8b066',
-  food: '#d8905a', magnet: '#c0605a', bomb: '#e0a050', freeze: '#9ccad4', charge: '#f0b050', chest: '#d8b066', chestGold: '#b89ae0',
+  gem1: '#42f5dc', gem2: '#62ff7a', gem3: '#ff4858', gem4: '#ffd848', coin: '#ffd848', bigCoin: '#ffe458',
+  food: '#ff5268', magnet: '#ff5864', bomb: '#ffa834', freeze: '#7ce8ff', charge: '#ffd848', chest: '#ffd848', chestGold: '#d296ff',
 };
 const NO_MAGNET = new Set(['chest', 'chestGold']);
 const _g = { x: 0, y: 0 };

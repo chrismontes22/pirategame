@@ -2,7 +2,7 @@
 export const CONFIG = {
   FIXED_DT: 1 / 60,          // simulation step (seconds)
   MAX_STEPS_PER_FRAME: 5,    // avoid spiral-of-death after tab switches
-  VIEW_HEIGHT: 760,          // world units visible vertically (zoom is derived from this)
+  VIEW_HEIGHT: 600,          // world units visible vertically — tight heroic framing so characters & foes pop
   MAX_DPR: 2,
   RUN_LENGTH: 12 * 60,       // final boss arrives at this time (seconds)
   MAX_ENEMIES: 420,
