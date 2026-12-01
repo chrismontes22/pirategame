@@ -83,7 +83,7 @@ export class Bullet extends Projectile {
   move(dt) {
     super.move(dt);
     if (this.spin) this.rot += this.spin * dt; else this.rot = Math.atan2(this.vy, this.vx);
-    if (this.trail && Math.random() < 0.7) this.world.particles.spawn({ x: this.x, y: this.y, vx: -this.vx * 0.05, vy: -this.vy * 0.05, type: 'glow', color: this.trail, size: this.radius * 0.8, size2: 0.5, life: 0.25 });
+    if (this.trail && Math.random() < 0.38) this.world.particles.spawn({ x: this.x, y: this.y, vx: -this.vx * 0.05, vy: -this.vy * 0.05, type: 'glow', color: this.trail, alpha: 0.6, size: this.radius * 0.55, size2: 0.5, life: 0.22 });
   }
   expire(byHit) { this.onExpire?.(this, byHit); }
   drawLit(ctx, sprites) {
@@ -94,16 +94,16 @@ export class Bullet extends Projectile {
   drawEmissive(ctx) {
     if (this.style === 'wind') {
       const a = this.rot, r = this.radius * 1.4;
-      ctx.globalAlpha = Math.min(1, this.life / 0.15) * 0.85;
-      ctx.strokeStyle = '#c8f0ff'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+      ctx.globalAlpha = Math.min(1, this.life / 0.15) * 0.62;
+      ctx.strokeStyle = '#c8f0ff'; ctx.lineWidth = 4.2; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.arc(this.x - Math.cos(a) * r * 0.6, this.y - Math.sin(a) * r * 0.6, r, a - 1.1, a + 1.1); ctx.stroke();
-      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.8; ctx.stroke();
       ctx.globalAlpha = 1;
       return;
     }
     if (this.glow) {
-      const s = this.glowSize;
-      ctx.globalAlpha = 0.7;
+      const s = this.glowSize * 0.8;
+      ctx.globalAlpha = 0.36;
       blit(ctx, glowSprite(this.glow), this.x - s, this.y - s, s * 2, s * 2);
       ctx.globalAlpha = 1;
     }
@@ -146,7 +146,7 @@ export class SlashArc extends Projectile {
     const pieces = full ? 3 : 1;
     const m = ctx.getTransform();
     ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = alpha * 0.9;
+    ctx.globalAlpha = alpha * (full ? 0.38 : 0.50);
     for (let i = 0; i < pieces; i++) {
       const center = full ? this.angle + k * TAU * 1.2 * this.dir + (i * TAU) / 3 : this.angle - (this.span / 2) * this.dir + this.dir * this.span * (0.2 + 0.6 * k);
       ctx.setTransform(m);
@@ -158,7 +158,7 @@ export class SlashArc extends Projectile {
     ctx.setTransform(m);
     const tipA = full ? this.angle + k * TAU * 1.2 * this.dir : this.angle - (this.span / 2) * this.dir + this.dir * this.span * (0.2 + 0.6 * k) + this.dir * 1.1;
     const tx = this.x + Math.cos(tipA) * this.reach * 0.85, ty = this.y + Math.sin(tipA) * this.reach * 0.85;
-    ctx.globalAlpha = alpha * 0.45;
+    ctx.globalAlpha = alpha * 0.26;
     blit(ctx, glowSprite(this.edge), tx - 10, ty - 10, 20, 20);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
@@ -289,9 +289,9 @@ export class Zone extends Projectile {
       if (Math.hypot(p.x - this.x, p.y - this.y) < r) p.heal(this.heal * dt, true);
     }
     if (this.kind === 'fire' || this.kind === 'greenfire') {
-      if (Math.random() < 0.5) {
+      if (Math.random() < 0.26) {
         const a = Math.random() * TAU, rr = Math.sqrt(Math.random()) * r;
-        this.world.particles.spawn({ x: this.x + Math.cos(a) * rr, y: this.y + Math.sin(a) * rr * 0.7, vy: rand(-60, -30), type: 'glow', color: this.kind === 'fire' ? (Math.random() < 0.5 ? '#ff7a2a' : '#ffd27a') : (Math.random() < 0.5 ? '#5aff6a' : '#d8ff7a'), size: rand(5, 9), size2: 1, life: rand(0.35, 0.6), drag: 1 });
+        this.world.particles.spawn({ x: this.x + Math.cos(a) * rr, y: this.y + Math.sin(a) * rr * 0.7, vy: rand(-60, -30), type: 'glow', color: this.kind === 'fire' ? (Math.random() < 0.5 ? '#ff7a2a' : '#ffd27a') : (Math.random() < 0.5 ? '#5aff6a' : '#d8ff7a'), alpha: 0.62, size: rand(3.5, 6.5), size2: 1, life: rand(0.35, 0.6), drag: 1 });
       }
     }
   }
@@ -330,14 +330,14 @@ export class Zone extends Projectile {
       const green = this.kind === 'greenfire';
       const flick = 0.85 + Math.sin(this.t * 17 + this.seed) * 0.08;
       ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = 0.65 * fade * flick;
-      blit(ctx, glowSprite(green ? '#4aff5a' : '#ff6a1a'), this.x - r * 1.3, this.y - r * 1.05, r * 2.6, r * 2.1);
-      ctx.globalAlpha = 0.5 * fade;
-      blit(ctx, glowSprite(green ? '#e8ff9a' : '#ffd27a'), this.x - r * 0.6, this.y - r * 0.5, r * 1.2, r);
+      ctx.globalAlpha = 0.26 * fade * flick;
+      blit(ctx, glowSprite(green ? '#4aff5a' : '#ff6a1a'), this.x - r * 1.05, this.y - r * 0.85, r * 2.1, r * 1.7);
+      ctx.globalAlpha = 0.22 * fade;
+      blit(ctx, glowSprite(green ? '#e8ff9a' : '#ffd27a'), this.x - r * 0.55, this.y - r * 0.45, r * 1.1, r * 0.9);
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     } else {
       ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = 0.25 * fade;
+      ctx.globalAlpha = 0.14 * fade;
       blit(ctx, glowSprite('#5ad8ff'), this.x - r, this.y - r * 0.8, r * 2, r * 1.6);
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     }
@@ -379,8 +379,8 @@ export class ChainBall extends Projectile {
   }
   drawLit(ctx, sprites) { sprites.drawItem(ctx, this.sprite, this.x, this.y, this.scale, this.rot); }
   drawEmissive(ctx) {
-    ctx.globalAlpha = 0.5;
-    blit(ctx, glowSprite(this.glow), this.x - 20, this.y - 20, 40, 40);
+    ctx.globalAlpha = 0.28;
+    blit(ctx, glowSprite(this.glow), this.x - 14, this.y - 14, 28, 28);
     ctx.globalAlpha = 1;
   }
 }
@@ -402,6 +402,7 @@ export class EnemyShot {
     this.scale = o.scale ?? 1;
     this.rot = angle;
     this.accel = o.accel || 0;
+    this.fromMob = !!o.fromMob;
     this.dead = false;
   }
   update(dt) {

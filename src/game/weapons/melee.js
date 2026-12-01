@@ -95,21 +95,21 @@ export class Lantern extends Weapon {
   drawEmissive(ctx) {
     const p = this.player, r = this.r, [c1, c2] = this.colors;
     ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = 0.35 + this.pulse * 0.4;
+    ctx.globalAlpha = 0.24 + this.pulse * 0.24;
     blit(ctx, ringSprite(c1, 4), p.x - r, p.y + 6 - r * 0.82, r * 2, r * 1.64);
     const n = this.def.evolved ? 9 : 6;
     for (let i = 0; i < n; i++) {
       const a = this.t * 1.4 + (i * TAU) / n;
       const rr = r * (0.75 + Math.sin(this.t * 3 + i) * 0.12);
       const x = p.x + Math.cos(a) * rr, y = p.y + 6 + Math.sin(a) * rr * 0.82;
-      ctx.globalAlpha = 0.75;
-      blit(ctx, glowSprite(i % 2 ? c2 : c1), x - 9, y - 9, 18, 18);
+      ctx.globalAlpha = 0.48;
+      blit(ctx, glowSprite(i % 2 ? c2 : c1), x - 7, y - 7, 14, 14);
     }
     if (this.pulse > 0) {
-      ctx.globalAlpha = this.pulse * 0.25;
+      ctx.globalAlpha = this.pulse * 0.11;
       blit(ctx, glowSprite(c1), p.x - r, p.y + 6 - r * 0.82, r * 2, r * 1.64);
     }
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   }
-  addLights(lighting) { lighting.add(this.player.x, this.player.y, this.r * 2.2, this.colors[0], 0.55); }
+  addLights(lighting) { lighting.add(this.player.x, this.player.y, this.r * 1.7, this.colors[0], 0.32); }
 }

@@ -88,6 +88,7 @@ export class World {
     this.soulHealBudget = 0;
     this.achievementTimer = 1;
     this.hitstopT = 0; this.hitstopCd = 0;
+    this.mobShotCd = 0;
     this._sounds = new Set(this.audio.constructor.soundNames || []);
 
     this.abilitySource = { id: 'ability', name: ABILITIES[this.player.char.ability].name, icon: ABILITIES[this.player.char.ability].icon, damageDealt: 0, kills: 0, trackDamage(n) { this.damageDealt += n; } };
@@ -115,6 +116,7 @@ export class World {
     this.time += sdt;
     this.frame++;
     this.freezeTime = Math.max(0, this.freezeTime - sdt);
+    this.mobShotCd = Math.max(0, this.mobShotCd - sdt);
     this.flashState.alpha = Math.max(0, this.flashState.alpha - dt * 2.5);
     this.hurtOverlay = Math.max(0, this.hurtOverlay - dt * 1.5);
     this.soulHealBudget = Math.min(8, this.soulHealBudget + dt * 8);
@@ -282,8 +284,16 @@ export class World {
 
   addProjectile(p) { this.projectiles.push(p); return p; }
 
+  canMobShoot() {
+    if (this.mobShotCd > 0) return false;
+    let count = 0;
+    for (const s of this.enemyShots) if (!s.dead && s.fromMob && ++count >= 8) return false;
+    return true;
+  }
+
   enemyShot(x, y, angle, speed, damage, sprite, o) {
     if (this.enemyShots.length > 500) return;
+    if (o?.fromMob) this.mobShotCd = 0.35;
     this.enemyShots.push(new EnemyShot(this, x, y, angle, speed, damage, sprite, o));
   }
 
@@ -363,7 +373,7 @@ export class World {
         this.hitstop(e.boss ? 0.048 : 0.032);
         this.camera.kick(e.hitDx * 3.5, e.hitDy * 3.5);
         this.camera.punchZoom(0.015);
-        this.flashLight(e.x, e.y, 130, '#ffe058', 0.14);
+        this.flashLight(e.x, e.y, 85, '#ffe058', 0.10);
       } else if (!e.isProp) {
         this.camera.kick(e.hitDx * 1.1, e.hitDy * 1.1);
       }
@@ -495,7 +505,7 @@ export class World {
     this.fx.explosion(x, y, radius, pal, o);
     if (!o.quiet) this.audio.play(o.sound || 'explosion', { volume: o.volume ?? 0.55 });
     this.shake(o.shake ?? 0.1);
-    this.flashLight(x, y, radius * 2.4, pal[1], 0.25);
+    this.flashLight(x, y, radius * 1.55, pal[1], 0.18);
     const dmg = o.enemyDamage ?? damage;
     for (const e of this.queryEnemies(x, y, radius)) {
       if (e.dead || e.invulnerable) continue;
@@ -752,7 +762,7 @@ export class World {
     this.background.addLights(L, cam, t);
     for (const w of p.weapons) w.addLights(L);
     for (const w of this.tempWeapons) w.addLights(L);
-    for (const pr of this.projectiles) if (pr.light && cam.inView(pr.x, pr.y, 100)) L.add(pr.x, pr.y, pr.light.r, pr.light.color, pr.light.i);
+    for (const pr of this.projectiles) if (pr.light && cam.inView(pr.x, pr.y, 100)) L.add(pr.x, pr.y, pr.light.r, pr.light.color, pr.light.i * 0.75);
     let gems = 0;
     for (const pk of this.pickups) {
       if (pk.dead || !cam.inView(pk.x, pk.y, 40)) continue;
@@ -761,7 +771,7 @@ export class World {
     }
     for (const s of this.enemyShots) if (cam.inView(s.x, s.y, 30)) L.add(s.x, s.y, 50, s.glow, 0.6);
     for (const e of this.enemies) if ((e.elite || e.boss) && !e.dead && cam.inView(e.x, e.y, 100)) L.add(e.x, e.y, e.radius * 5, e.boss ? '#ff6a6a' : '#ffd24a', 0.6);
-    for (const l of this.tempLights) L.add(l.x, l.y, l.r, l.color, (l.life / l.max) * 1.2);
+    for (const l of this.tempLights) L.add(l.x, l.y, l.r, l.color, (l.life / l.max) * 0.72);
     for (const a of this.auras) L.add(p.x, p.y, a.radius * 2, a.color, 0.7);
     this.events.addLights(L);
     this.hazards.addLights(L);
@@ -772,9 +782,9 @@ export class World {
     for (const a of this.auras) {
       const f = 0.85 + Math.sin(a.t * 8) * 0.1;
       ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = 0.35 * Math.min(1, a.time);
+      ctx.globalAlpha = 0.18 * Math.min(1, a.time);
       blit(ctx, glowSprite(a.color), p.x - a.radius * f, p.y - a.radius * f, a.radius * 2 * f, a.radius * 2 * f);
-      ctx.globalAlpha = 0.7 * Math.min(1, a.time);
+      ctx.globalAlpha = 0.65 * Math.min(1, a.time);
       ctx.strokeStyle = a.color; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(p.x, p.y, a.radius * f, 0, TAU); ctx.stroke();
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';

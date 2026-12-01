@@ -52,9 +52,10 @@ export const BEHAVIORS = {
     }
     st.fire = (st.fire ?? rand(1, def.fireRate)) - w.dt;
     if (st.fire <= 0 && d < range * 1.25 && w.camera.inView(e.x, e.y, -10)) {
+      if (!w.canMobShoot()) { st.fire = rand(0.45, 1.0); return; }
       st.fire = def.fireRate * rand(0.85, 1.15);
       const a = angleTo(e.x, e.y, p.x + p.vx * 0.25, p.y + p.vy * 0.25);
-      w.enemyShot(e.x, e.y - 8, a, def.shotSpeed || 190, e.damage, def.homing ? 'orb' : 'musketBall', { homing: def.homing });
+      w.enemyShot(e.x, e.y - 8, a, def.shotSpeed || 190, e.damage, def.homing ? 'orb' : 'musketBall', { homing: def.homing, fromMob: true });
       if (!def.homing) w.particles.burst(e.x + Math.cos(a) * 16, e.y - 8 + Math.sin(a) * 16, 4, { type: 'smoke', add: false, color: 'rgba(220,220,220,0.5)', speedMin: 10, speedMax: 40, life: 0.5, size: 4, size2: 9 });
       w.audio.play(def.homing ? 'zap' : 'pistol', { volume: 0.25, pitch: 1.3 });
     }

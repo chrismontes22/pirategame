@@ -53,7 +53,7 @@ export function characterSelectScreen(ui) {
     clear(grid);
     for (const id of CHARACTER_ORDER) {
       const c = CHARACTERS[id];
-      const pc = heroCanvas(c.look, 110, 120, 1.9);
+      const pc = heroCanvas(c.look, 118, 124, 1.98, 0.63);
       portraits[id] = pc;
       const card = h('div', { class: 'hero-card focusable' + (isUnlocked(id) ? '' : ' locked') + (id === selected ? ' selected' : ''), 'data-autofocus': id === selected ? '1' : null, 'data-id': id, style: { '--accent': c.color } },
         pc.canvas,
@@ -85,7 +85,7 @@ export function characterSelectScreen(ui) {
     if (unlocked) action = button('Choose ' + c.name.split(' ')[0], () => ui.showStageSelect(selected), { class: 'primary' });
     else if (c.cost) action = button(`Recruit for ${formatNumber(c.cost)} gold`, () => activate(selected), { class: save.data.gold >= c.cost ? 'primary' : '', disabled: save.data.gold < c.cost });
     else action = h('div', { class: 'locked-note' }, 'Unlock: ' + (ACHIEVEMENTS.find((a) => a.id === c.unlockAchievement)?.desc || 'Secret'));
-    const big = heroCanvas(c.look, 200, 210, 3.4);
+    const big = heroCanvas(c.look, 210, 210, 3.25, 0.63);
     portraits._big = big;
     detail.replaceChildren(
       h('div', { class: 'hero-detail-top' }, big.canvas,

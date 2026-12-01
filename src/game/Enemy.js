@@ -20,7 +20,7 @@ export class Enemy {
     this.isProp = !!def.prop;
     this.scale = (def.scale ?? 1) * (this.elite ? 1.45 : 1);
     this.radius = def.radius * (this.elite ? 1.4 : 1);
-    this.maxHp = this.hp = Math.max(1, def.hp * (opts.hpScale ?? 1) * (this.elite ? 12 : 1));
+    this.maxHp = this.hp = Math.max(1, def.hp * (opts.hpScale ?? 1) * (this.elite ? 9.5 : 1));
     this.damage = def.damage * (opts.damageScale ?? 1) * (this.elite ? 1.4 : 1);
     this.speed = def.speed * (opts.speedScale ?? 1) * (this.boss ? 1 : rand(0.9, 1.1)) * (this.elite ? 1.05 : 1);
     this.xp = def.xp * (this.elite ? 25 : 1);

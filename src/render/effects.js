@@ -65,7 +65,7 @@ export class Effects {
     const P = this.p, k = Math.min(2.2, power) * (crit ? 1.85 : 1.15);
     const dir = angle === undefined ? rand(TAU) : angle;
     // crisp comic impact star-flash + optional crit burst ring
-    P.spawn({ x: x + Math.cos(dir) * 3, y: y + Math.sin(dir) * 3, type: 'flash', color: crit ? '#ffe858' : '#ffffff', size: 9 + k * 5.5, size2: 3, life: crit ? 0.14 : 0.085, rot: rand(TAU), add: true });
+    P.spawn({ x: x + Math.cos(dir) * 3, y: y + Math.sin(dir) * 3, type: 'flash', color: crit ? '#ffe858' : '#ffffff', alpha: 0.78, size: 8 + k * 4.5, size2: 2.5, life: crit ? 0.12 : 0.08, rot: rand(TAU), add: true });
     if (crit) {
       P.spawn({ x, y, type: 'ring', add: true, color: '#ffe048', size: 6, size2: 34 + k * 8, width: 3.5, life: 0.22, drag: 0 });
       P.burst(x, y, 7, { type: 'spark', color: ['#ffffff', '#ffe048', '#ff9a2e'], speedMin: 200, speedMax: 440, life: 0.22, size: 4, width: 2.2, drag: 5, angle: dir, spread: 2.4 });
@@ -77,9 +77,9 @@ export class Effects {
     }
     if (mat.chips) P.burst(x, y, 2 + k * 3.5, { type: 'chunk', add: false, color: mat.chips, speedMin: 60, speedMax: 220, angle: dir, spread: 1.9, life: 1.0, size: 2.0, size2: 1.8, drag: 1.4, z: 8, vzMin: 70, vzMax: 200, gz: 620 });
     if (mat.dust) P.burst(x, y, 2 + k * 1.4, { type: 'smoke', add: false, color: mat.dust, speedMin: 22, speedMax: 85, angle: dir, spread: 2.2, life: 0.55, size: 5.5, size2: 14, drag: 3.8 });
-    if (mat.mist) P.burst(x, y, 3 + k * 2.5, { type: 'glow', color: mat.mist, speedMin: 35, speedMax: 130, angle: dir, spread: 2.4, life: 0.38, size: 6, size2: 1, drag: 3.8 });
-    if (mat.embers) P.burst(x, y, 3 + k * 3.5, { type: 'glow', color: mat.embers, speedMin: 45, speedMax: 185, angle: dir, spread: 2.1, life: 0.52, size: 3.0, size2: 0.5, drag: 2.8, vy: -45 });
-    if (mat.glow) P.spawn({ x, y, type: 'glow', color: mat.glow, size: 14 + k * 7, size2: 2, life: 0.18 });
+    if (mat.mist) P.burst(x, y, 3 + k * 2.5, { type: 'glow', color: mat.mist, alpha: 0.6, speedMin: 35, speedMax: 130, angle: dir, spread: 2.4, life: 0.38, size: 5, size2: 1, drag: 3.8 });
+    if (mat.embers) P.burst(x, y, 3 + k * 3.5, { type: 'glow', color: mat.embers, alpha: 0.65, speedMin: 45, speedMax: 185, angle: dir, spread: 2.1, life: 0.52, size: 2.6, size2: 0.5, drag: 2.8, vy: -45 });
+    if (mat.glow) P.spawn({ x, y, type: 'glow', color: mat.glow, alpha: 0.55, size: 10 + k * 5, size2: 2, life: 0.16 });
     if (wet) this.splash(x, y + 8, 'rgba(190,220,215,0.92)', 0.55);
   }
 
@@ -89,7 +89,7 @@ export class Effects {
     const dir = angle === undefined ? rand(TAU) : angle;
     const n = big ? 2.6 : 1.25;
     // crisp comic kill pop-flash + expanding ring for tactile satisfaction
-    P.spawn({ x, y, type: 'flash', color: big ? '#ffe878' : '#fff6de', size: r * (big ? 1.5 : 0.95), size2: r * 0.3, life: big ? 0.16 : 0.09, rot: rand(TAU), add: true });
+    P.spawn({ x, y, type: 'flash', color: big ? '#ffe878' : '#fff6de', alpha: 0.75, size: r * (big ? 1.2 : 0.8), size2: r * 0.25, life: big ? 0.14 : 0.08, rot: rand(TAU), add: true });
     P.spawn({ x, y: y + 4, type: 'ring', add: true, color: e.def.undead ? '#58ff8a' : (big ? '#ffd852' : '#ff9878'), size: r * 0.35, size2: r * (big ? 2.6 : 1.75), width: big ? 4 : 2.4, life: big ? 0.36 : 0.22, drag: 0 });
     if (mat.blood) {
       P.burst(x, y, 10 * n, { type: 'drop', add: false, color: mat.blood, speedMin: 55, speedMax: 270 * Math.sqrt(n), angle: dir, spread: 3.6, life: 1.4, size: 2.0, size2: 2.0, drag: 1.4, z: 10, vz: 0, gz: 620, vzMin: 65, vzMax: 210 });
@@ -101,14 +101,14 @@ export class Effects {
     if (mat.dust) P.burst(x, y + 6, 6 * n, { type: 'smoke', add: false, color: mat.dust, speedMin: 22, speedMax: 105, life: 0.95, size: r * 0.65, size2: r * 1.55, drag: 2.8 });
     if (e.def.undead) {
       // spectral emerald ectoplasm sparks bursting from shattered skeletons/undead
-      P.burst(x, y, 6 * n, { type: 'glow', color: ['#52ff88', '#b8ffd0'], speedMin: 35, speedMax: 145, life: 0.55, size: 5.5, size2: 1, drag: 2.5, vy: -35 });
+      P.burst(x, y, 6 * n, { type: 'glow', color: ['#52ff88', '#b8ffd0'], alpha: 0.65, speedMin: 35, speedMax: 145, life: 0.55, size: 4.5, size2: 1, drag: 2.5, vy: -35 });
     }
     if (mat.mist) {
-      P.burst(x, y, 9 * n, { type: 'glow', color: mat.mist, speedMin: 25, speedMax: 110, life: 0.8, size: 6.5, size2: 2, drag: 2, vy: -45 });
+      P.burst(x, y, 9 * n, { type: 'glow', color: mat.mist, alpha: 0.6, speedMin: 25, speedMax: 110, life: 0.8, size: 5.5, size2: 2, drag: 2, vy: -45 });
       P.spawn({ x, y, type: 'ring', add: true, color: mat.mist, size: r * 0.4, size2: r * 2.2, width: 2.5, life: 0.36, drag: 0 });
     }
-    if (mat.embers) P.burst(x, y, 8 * n, { type: 'glow', color: mat.embers, speedMin: 45, speedMax: 220, life: 0.85, size: 3.0, size2: 0.4, drag: 2.4, vy: -55 });
-    if (mat.glow) P.spawn({ x, y, type: 'glow', color: mat.glow, size: r * 2.2, size2: r * 0.3, life: 0.32 });
+    if (mat.embers) P.burst(x, y, 8 * n, { type: 'glow', color: mat.embers, alpha: 0.65, speedMin: 45, speedMax: 220, life: 0.85, size: 2.6, size2: 0.4, drag: 2.4, vy: -55 });
+    if (mat.glow) P.spawn({ x, y, type: 'glow', color: mat.glow, alpha: 0.55, size: r * 1.6, size2: r * 0.3, life: 0.28 });
     if (mat.spark && big) P.burst(x, y, 12, { type: 'spark', color: ['#ffffff', mat.spark], speedMin: 140, speedMax: 420, life: 0.28, size: 3.8, width: 2.2, drag: 4.5 });
     if (big) {
       P.burst(x, y + 6, 10, { type: 'smoke', add: false, color: 'rgba(40,34,32,0.55)', speedMin: 24, speedMax: 105, life: 1.0, size: r * 0.65, size2: r * 1.6, drag: 2.8 });
@@ -138,10 +138,10 @@ export class Effects {
 
   explosion(x, y, radius, palette = ['#ffd27a', '#ff7a2a', '#ff3a1a'], o = {}) {
     const n = Math.min(40, 10 + radius * 0.25);
-    this.p.spawn({ x, y, type: 'flash', color: palette[0], size: radius * 0.8, size2: radius * 0.3, life: 0.12, rot: rand(TAU), add: true });
-    this.p.spawn({ x, y, type: 'glow', color: palette[0], size: radius * 1.1, size2: radius * 0.3, life: 0.25 });
-    this.p.spawn({ x, y, type: 'ring', add: true, color: palette[1], size: radius * 0.3, size2: radius * 1.15, width: 5, life: 0.28, drag: 0 });
-    this.p.burst(x, y, n, { type: 'glow', color: palette, speedMin: radius * 0.6, speedMax: radius * 3.2, life: 0.4, size: radius * 0.16, size2: 1, drag: 4 });
+    this.p.spawn({ x, y, type: 'flash', color: palette[0], alpha: 0.72, size: radius * 0.52, size2: radius * 0.2, life: 0.09, rot: rand(TAU), add: true });
+    this.p.spawn({ x, y, type: 'glow', color: palette[0], alpha: 0.42, size: radius * 0.72, size2: radius * 0.2, life: 0.18 });
+    this.p.spawn({ x, y, type: 'ring', add: true, color: palette[1], size: radius * 0.3, size2: radius * 1.15, width: 4.5, life: 0.28, drag: 0 });
+    this.p.burst(x, y, n * 0.65, { type: 'glow', color: palette, alpha: 0.50, speedMin: radius * 0.6, speedMax: radius * 3.0, life: 0.35, size: radius * 0.11, size2: 1, drag: 4 });
     this.p.burst(x, y, n * 0.5, { type: 'spark', color: ['#fff3c8', palette[0]], speedMin: radius * 2, speedMax: radius * 6, life: 0.3, size: 4, width: 2, drag: 3 });
     this.p.burst(x, y, n * 0.4, { type: 'chunk', add: false, color: ['#2e2622', '#4a3e36', '#1a1412'], speedMin: radius * 0.8, speedMax: radius * 3, life: 1.2, size: 2, size2: 2, drag: 1, z: 6, vzMin: 120, vzMax: 300, gz: 620 });
     if (!o.noSmoke) this.p.burst(x, y, n * 0.5, { type: 'smoke', add: false, color: 'rgba(38,32,30,0.6)', speedMin: 20, speedMax: radius * 1.2, life: 1.4, size: radius * 0.25, size2: radius * 0.7, drag: 2.5 });
@@ -279,7 +279,7 @@ export class Effects {
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     for (const b of this.bolts) {
       const a = b.life / b.max;
-      for (const [w, alpha, col] of [[b.width * 4, 0.25, b.color], [b.width * 1.6, 0.7, b.color], [b.width * 0.6, 1, '#ffffff']]) {
+      for (const [w, alpha, col] of [[b.width * 2.8, 0.14, b.color], [b.width * 1.4, 0.52, b.color], [b.width * 0.55, 0.88, '#ffffff']]) {
         ctx.globalAlpha = alpha * a;
         ctx.strokeStyle = col; ctx.lineWidth = w;
         ctx.beginPath(); ctx.moveTo(b.pts[0], b.pts[1]);
@@ -297,9 +297,9 @@ export class Effects {
     for (const wv of this.waves) {
       const k = 1 - wv.life / wv.max;
       const r = wv.radius * (0.15 + 0.85 * Math.sqrt(k));
-      ctx.globalAlpha = (1 - k) * 0.8;
+      ctx.globalAlpha = (1 - k) * 0.62;
       blit(ctx, softRing(wv.color), wv.x - r * 1.07, wv.y - r * 1.07, r * 2.14, r * 2.14);
-      ctx.globalAlpha = (1 - k) * 0.2;
+      ctx.globalAlpha = (1 - k) * 0.09;
       blit(ctx, glowSprite(wv.color), wv.x - r, wv.y - r, r * 2, r * 2);
     }
     ctx.globalAlpha = 1;

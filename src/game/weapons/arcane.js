@@ -15,7 +15,7 @@ export class Lightning extends Weapon {
     const w = this.world;
     w.fx.bolt(x + rand(-50, 50), y - 460, x, y, '#bfe6ff', 3.2, 0.25);
     w.explode(x, y, 34 * s.area, s.damage, this, { palette: ['#ffffff', '#bfe6ff', '#6aa8ff'], shake: 0.04, noSmoke: true, sound: 'thunder', volume: 0.35, knock: s.knockback, decalColor: 'rgba(20,20,40,0.35)' });
-    w.flashLight(x, y, 220, '#bfe6ff', 0.15);
+    w.flashLight(x, y, 130, '#bfe6ff', 0.10);
     let cur = { x, y };
     for (let c = 0; c < chains; c++) {
       const nxt = w.nearestEnemy(cur.x, cur.y, 180, (e) => !hitSet.has(e.id));
@@ -41,7 +41,7 @@ export class Whirlpool extends Weapon {
         w.addProjectile(new Zone(w, this, {
           x, y, radius: (evo ? 72 : 52) * s.area, life: s.duration, tick: 0.35, damage: s.damage,
           slow: evo ? 0.5 : 0.35, pull: evo ? 150 : 65, kind: evo ? 'maelstrom' : 'whirlpool', wander: evo ? 55 : 0,
-          light: { r: 120, color: '#5ad8ff', i: 0.5 },
+          light: { r: 85, color: '#5ad8ff', i: 0.28 },
         }));
         w.fx.splash(x, y);
         w.audio.play('splash', { volume: 0.6 });
@@ -105,9 +105,9 @@ export class Doubloons extends Weapon {
     if (this.alpha <= 0.02) return;
     const col = this.def.evolved ? '#ffd24a' : '#6aff9a';
     ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = 0.45 * this.alpha;
-    for (const c of this.coins) blit(ctx, glowSprite(col), c.x - 16, c.y - 16, 32, 32);
+    ctx.globalAlpha = 0.24 * this.alpha;
+    for (const c of this.coins) blit(ctx, glowSprite(col), c.x - 12, c.y - 12, 24, 24);
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   }
-  addLights(lighting) { if (this.alpha > 0.1) for (let i = 0; i < this.coins.length; i += 2) lighting.add(this.coins[i].x, this.coins[i].y, 60, this.def.evolved ? '#ffd24a' : '#6aff9a', 0.35 * this.alpha); }
+  addLights(lighting) { if (this.alpha > 0.1) for (let i = 0; i < this.coins.length; i += 2) lighting.add(this.coins[i].x, this.coins[i].y, 44, this.def.evolved ? '#ffd24a' : '#6aff9a', 0.20 * this.alpha); }
 }

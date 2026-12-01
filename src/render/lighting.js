@@ -59,14 +59,14 @@ export class Lighting {
     // composite darkness, then a faint coloured bloom from the strongest lights
     target.drawImage(this.canvas, 0, 0, camera.cssW, camera.cssH);
     target.globalCompositeOperation = 'lighter';
-    const tint = amb.dark * 0.22;
+    const tint = amb.dark * 0.13;
     const z = camera.zoom, cx = camera.cssW / 2 - (camera.x + camera.shakeX) * z, cy = camera.cssH / 2 - (camera.y + camera.shakeY) * z;
     for (const L of lights) {
       if (L.intensity < 0.45 || L.radius < 60) continue;
-      const r = L.radius * z * 0.8;
+      const r = L.radius * z * 0.65;
       const sx = L.x * z + cx, sy = L.y * z + cy;
       if (sx + r < 0 || sy + r < 0 || sx - r > camera.cssW || sy - r > camera.cssH) continue;
-      target.globalAlpha = Math.min(0.35, tint * L.intensity);
+      target.globalAlpha = Math.min(0.20, tint * L.intensity);
       blit(target, glowSprite(L.color, 64), sx - r, sy - r, r * 2, r * 2);
     }
     target.globalAlpha = 1;

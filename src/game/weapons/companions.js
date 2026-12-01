@@ -94,10 +94,10 @@ export class ParrotFlock extends Weapon {
   drawEmissive(ctx) {
     if (!this.def.evolved) return;
     ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = 0.6;
-    for (const b of this.birds) blit(ctx, glowSprite('#ff8a2a'), b.x - 22, b.y - 22, 44, 44);
+    ctx.globalAlpha = 0.30;
+    for (const b of this.birds) blit(ctx, glowSprite('#ff8a2a'), b.x - 15, b.y - 15, 30, 30);
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   }
 
-  addLights(lighting) { if (this.def.evolved) for (const b of this.birds) lighting.add(b.x, b.y, 90, '#ff8a2a', 0.5); }
+  addLights(lighting) { if (this.def.evolved) for (const b of this.birds) lighting.add(b.x, b.y, 62, '#ff8a2a', 0.26); }
 }

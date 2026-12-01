@@ -24,7 +24,7 @@ export class HUD {
 
     // live animated hero portrait framed in tarnished brass: a head-and-shoulders close-up so the
     // hero's face and its expressions (blink, wince, shout) read in the HUD
-    this.portrait = heroCanvas(world.player.look, 68, 68, 3.7, 1.72);
+    this.portrait = heroCanvas(world.player.look, 68, 68, 2.35, 1.04);
     this._portraitTick = 0;
     const portraitBox = h('div', { class: 'hud-portrait', title: world.player.char.name }, this.portrait.canvas);
     this.hpFill = h('div', { class: 'hp-fill' });

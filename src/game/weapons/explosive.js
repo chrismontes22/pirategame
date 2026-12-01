@@ -72,7 +72,7 @@ export class RumBomb extends Weapon {
       w.addProjectile(new Zone(w, this, {
         x: x + Math.cos(dirA) * off, y: y + Math.sin(dirA) * off, radius: 44 * s.area, life: s.duration, tick: 0.33,
         damage: s.damage, kind: evo ? 'greenfire' : 'fire', burn: { dps: s.damage * 0.5, time: 1.5 }, heal: evo ? 2.5 : 0,
-        light: { r: 110, color: evo ? '#5aff6a' : '#ff7a2a', i: 0.7 },
+        light: { r: 80, color: evo ? '#5aff6a' : '#ff7a2a', i: 0.36 },
       }));
     }
   }

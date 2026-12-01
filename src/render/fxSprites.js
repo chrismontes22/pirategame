@@ -99,7 +99,7 @@ export const crescentSprite = (color, edge, thickness = 0.45, span = 2.5) => cac
     const a0 = -span / 2 + span * t0, a1 = -span / 2 + span * t1 + 0.015;
     const rr = inner + (r - inner) * (0.45 + 0.45 * t1);
     const lw = (r - inner) * (0.2 + 0.85 * Math.pow(t1, 0.85));
-    g.globalAlpha = Math.pow(t1, 1.4) * 0.42;
+    g.globalAlpha = Math.pow(t1, 1.4) * 0.25;
     g.strokeStyle = color; g.lineWidth = lw;
     g.beginPath(); g.arc(c, c, rr, a0, a1); g.stroke();
   }
@@ -113,7 +113,7 @@ export const crescentSprite = (color, edge, thickness = 0.45, span = 2.5) => cac
       const t0 = i / steps, t1 = (i + 1) / steps;
       const a0 = -span / 2 + span * t0, a1 = -span / 2 + span * t1 + 0.015;
       if (t1 < 0.1 + jit * 0.25 * (1 - f)) continue;
-      g.globalAlpha = (0.08 + 0.38 * t1 * t1) * wgt;
+      g.globalAlpha = (0.05 + 0.26 * t1 * t1) * wgt;
       g.beginPath(); g.arc(c, c, rr, a0, a1); g.stroke();
     }
   }

@@ -11,10 +11,10 @@ import { ringSprite, groundRingSprite } from '../render/fxSprites.js';
 const DASH_SPEED = 680, DASH_TIME = 0.17;
 // The hero's body comes from a cache of baked pose frames (render/heroSprite.js) wrapped in a bold
 // comic ink contour; the weapon arm is drawn live on top so aiming, slashes and twirls stay smooth.
-const BODY = 116, BODY_OY = 0.58, HERO_SCALE = 1.24, OUTLINE = 1.6;
+const BODY = 128, BODY_OY = 0.59, HERO_SCALE = 1.28, OUTLINE = 1.5;
 // animation clip lengths (seconds)
 const CAST_DUR = 0.7, FIDGET_DUR = 1.35, BLINK_DUR = 0.13, TURN_DUR = 0.12, LAND_DUR = 0.14;
-const ATK_DUR = { pistol: 0.26, orb: 0.4, hook: 0.34, cutlass: 0.34 };
+const ATK_DUR = { pistol: 0.26, blunderbuss: 0.34, lantern: 0.38, orb: 0.4, hook: 0.34, cutlass: 0.34, sabre: 0.32, spectralCutlass: 0.34 };
 
 export class Player {
   constructor(world, charDef, metaMods) {
@@ -197,8 +197,9 @@ export class Player {
     const L = this.look;
     if (L.weapon) return L.weapon;
     if (L.accessory === 'hookHand') return 'hook';
-    if (L.hat === 'hood' && L.glow) return 'orb';
-    return L.accessory === 'powderBelt' || L.accessory === 'longcoat' ? 'pistol' : 'cutlass';
+    if (L.hat === 'hood' && L.glow) return 'lantern';
+    if (L.accessory === 'powderBelt') return 'blunderbuss';
+    return L.accessory === 'longcoat' ? 'pistol' : 'cutlass';
   }
 
   gainCharge(n) { this.ability.charge = Math.min(this.ability.def.charge, this.ability.charge + n * this.stats.abilityCharge); }
@@ -268,7 +269,7 @@ export class Player {
     if (A.turnT > 0) { const k = A.turnT / TURN_DUR; sx *= 1 - 0.28 * k; sy *= 1 + 0.06 * k; }
     if (this.isDashing) { sx *= 1.1; sy *= 0.93; }
     if (A.landT > 0) { const k = Math.sin((A.landT / LAND_DUR) * Math.PI); sx *= 1 + 0.08 * k; sy *= 1 - 0.09 * k; }
-    if (A.atkT > 0 && this._weaponKind() !== 'pistol') { const k = 1 - A.atkT / A.atkDur; if (k > 0.24 && k < 0.6) dx += Math.sin(((k - 0.24) / 0.36) * Math.PI) * 2.2; }
+    if (A.atkT > 0 && this._weaponKind() !== 'pistol' && this._weaponKind() !== 'blunderbuss') { const k = 1 - A.atkT / A.atkDur; if (k > 0.24 && k < 0.6) dx += Math.sin(((k - 0.24) / 0.36) * Math.PI) * 2.2; }
     if (this.hurtFlash > 0.4) dx += Math.sin(this.t * 70) * 1.6 * this.hurtFlash;
     if (A.castT > 0) { const k = 1 - A.castT / CAST_DUR; const e = k < 0.15 ? k / 0.15 : 1 - Math.max(0, (k - 0.6) / 0.4); sy *= 1 + 0.06 * e; sx *= 1 - 0.03 * e; }
     return { sx, sy, dx };
@@ -364,11 +365,11 @@ export class Player {
     const gc = this.look.glow || '#5ce6ff';
     ctx.globalCompositeOperation = 'lighter';
     // warm lantern + heroic aura glow around captain so they pop in every biome
-    ctx.globalAlpha = this.isDashing ? 0.55 : 0.24 + Math.sin(this.t * 3.5) * 0.05;
+    ctx.globalAlpha = this.isDashing ? 0.42 : 0.18 + Math.sin(this.t * 3.5) * 0.04;
     blit(ctx, glowSprite(gc), this.x - 44, this.y - 44, 88, 88);
     // luminous spectral stride glow when dashing or moving fast
     if (this.isDashing) {
-      ctx.globalAlpha = 0.72;
+      ctx.globalAlpha = 0.52;
       blit(ctx, glowSprite('#54f0ff'), this.x - 34, footY - 26, 68, 52);
     }
     if (this.invuln > 0) {

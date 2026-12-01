@@ -60,9 +60,9 @@ void main() {
 }`;
 
 export const GRADES = {
-  shores: { sat: 1.18, contrast: 0.28, shadow: [-0.022, 0.012, 0.036], high: [0.036, 0.018, -0.012], bloom: 0.72, thr: 0.60, grain: 0.022, exposure: 1.08 },
-  cove: { sat: 1.14, contrast: 0.26, shadow: [-0.024, 0.020, 0.045], high: [0.010, 0.026, 0.024], bloom: 0.88, thr: 0.50, grain: 0.026, exposure: 1.12 },
-  caldera: { sat: 1.20, contrast: 0.30, shadow: [0.022, -0.006, 0.018], high: [0.042, 0.018, -0.018], bloom: 0.78, thr: 0.58, grain: 0.024, exposure: 1.08 },
+  shores: { sat: 1.18, contrast: 0.28, shadow: [-0.022, 0.012, 0.036], high: [0.036, 0.018, -0.012], bloom: 0.48, thr: 0.70, grain: 0.022, exposure: 1.08 },
+  cove: { sat: 1.14, contrast: 0.26, shadow: [-0.024, 0.020, 0.045], high: [0.010, 0.026, 0.024], bloom: 0.56, thr: 0.64, grain: 0.026, exposure: 1.12 },
+  caldera: { sat: 1.20, contrast: 0.30, shadow: [0.022, -0.006, 0.018], high: [0.042, 0.018, -0.018], bloom: 0.52, thr: 0.68, grain: 0.024, exposure: 1.08 },
 };
 
 export class PostFX {
