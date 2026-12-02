@@ -40,7 +40,7 @@ export class SpriteBank {
     // big scaled-up bosses get frames baked at a higher resolution (atlas pages are 1024 px)
     const R = Math.min(RES * Math.max(1, scale), 920 / baseSize);
     const px = Math.ceil(baseSize * R);
-    const thickness = Math.max(2.2, Math.min(4.6, R * (PROP_IDS.has(id) ? 0.9 : 1.15)));
+    const thickness = Math.max(2.2, Math.min(5.2, R * (PROP_IDS.has(id) ? 0.9 : 1.4)));
     const pad = Math.ceil(thickness) + 2;
     const outSize = baseSize * ((px + pad * 2) / px);
     const rim = ENEMY_RIM[id] || null;

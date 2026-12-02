@@ -32,7 +32,8 @@ export class Spawner {
     return s;
   }
 
-  damageScale() { const m = this.minutes; return this.stage.damageMult * (this.cursed ? 1.3 : 1) * (1 + m * 0.025 + Math.max(0, m - 12) * 0.05); }
+  /** Damage multiplier for enemies and hazards. 0.88: the whole curve was eased ~12% (it felt a touch too punishing). */
+  damageScale() { const m = this.minutes; return 0.88 * this.stage.damageMult * (this.cursed ? 1.3 : 1) * (1 + m * 0.025 + Math.max(0, m - 12) * 0.05); }
 
   currentWave() {
     const waves = this.stage.waves;

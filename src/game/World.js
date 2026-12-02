@@ -11,7 +11,7 @@ import { Player } from './Player.js';
 import { Enemy } from './Enemy.js';
 import { Pickup } from './Pickup.js';
 import { EnemyShot } from './projectiles.js';
-import { HazardSystem } from './hazards.js';
+import { HazardSystem, shapeHits } from './hazards.js';
 import { Spawner } from './Spawner.js';
 import { MapEvents } from './MapEvents.js';
 import { createWeapon } from './weapons/index.js';
@@ -230,7 +230,7 @@ export class World {
       a.time -= dt; a.tick -= dt; a.t += dt;
       if (a.tick <= 0) {
         a.tick = 0.25;
-        for (const e of this.queryEnemies(this.player.x, this.player.y, a.radius)) this.damageEnemy(e, a.dps * 0.25, a.source, { noKnock: true, quiet: true });
+        for (const e of this.queryEnemies(this.player.x, this.player.y, a.radius)) this.damageEnemy(e, a.dps * 0.25, a.source, { noKnock: true, quiet: true, tick: true });
       }
     }
     this.auras = this.auras.filter((a) => a.time > 0);
@@ -375,8 +375,9 @@ export class World {
         if (Math.random() >= busy * 0.6) this.texts.add(e.x, e.y - e.radius - 10, Math.round(amount) + '!', { color: '#ffe248', size: 24, pop: 1.0, life: 0.9, outline: 'rgba(10,6,14,0.96)' });
         if (busy < 0.35) this.texts.add(e.x + rand(-10, 10), e.y - e.radius - 30, 'CRIT!', { color: '#ff8a2a', size: 14, pop: 0.8, life: 0.65, vy: -70, outline: 'rgba(10,6,14,0.96)' });
         this.game.ui.hud.log?.(`Dealt ${Math.round(amount)} Damage — Critical Hit!`, 'crit');
-      } else if (Math.random() >= busy * 0.85) {
-        this.texts.add(e.x, e.y - e.radius - 6, Math.round(amount), { color: o.color || '#fffaf0', size: 16, pop: 0.45, outline: 'rgba(10,6,14,0.95)' });
+      } else if (Math.random() >= busy * 0.85 && (!o.tick || Math.random() < 0.3)) {
+        // steady ticks (auras, pools, burning) only show a few small numbers: they were most of the clutter
+        this.texts.add(e.x, e.y - e.radius - 6, Math.round(amount), { color: o.color || '#fffaf0', size: o.tick ? 13 : 16, pop: o.tick ? 0.25 : 0.45, outline: 'rgba(10,6,14,0.95)' });
       }
     }
     const mat = materialOf(e.def), wet = e.wade > 0.3 && !e.flying;
@@ -497,7 +498,7 @@ export class World {
     this.audio.play('explosion', { volume: 0.5 });
     this.shake(0.12);
     const p = this.player;
-    if (Math.hypot(p.x - e.x, p.y - e.y) < 60 + p.radius) this.damagePlayer(e.damage, e);
+    if (shapeHits({ type: 'circle', x: e.x, y: e.y, r: 60 }, p.x, p.y, p.radius * 0.8)) this.damagePlayer(e.damage, e);   // matches its red marker
     for (const o of this.queryEnemies(e.x, e.y, 60)) if (o !== e && !o.boss) this.damageEnemy(o, 25, null, { noCrit: true, quiet: true });
   }
 
@@ -543,7 +544,7 @@ export class World {
     const p = this.player;
     if (p.invulnerable || p.dead || this.over) return;
     const dmg = Math.max(1, Math.round(amount - p.stats.armor));
-    p.hp -= dmg; p.iframes = 0.5; p.hurtFlash = 1;
+    p.hp -= dmg; p.iframes = 0.65; p.hurtFlash = 1;   // a short grace after each blow, so a crowd can't shred the captain in a blink
     this.stats.damageTaken += dmg;
     if (this.stats.firstHitTime === null) this.stats.firstHitTime = this.time;
     this.texts.add(p.x, p.y - 34, '-' + dmg, { color: '#ff5a5a', size: 18, always: true, important: true });
@@ -675,7 +676,7 @@ export class World {
     const load = Math.max((FX.hitRate - 30) / 140, (this.projectiles.length - 50) / 130, (this.particles.active.length - 450) / 650);
     const target = clamp(load, 0, 1);
     FX.busy += (target - FX.busy) * (1 - Math.exp(-dt / (target > FX.busy ? 0.25 : 1.5)));
-    FX.alpha = 1 - 0.38 * FX.busy;
+    FX.alpha = 1 - 0.25 * FX.busy;
   }
   /** Plays name, or fallback when the audio engine doesn't know name. */
   sound(name, fallback, opts) { this.audio.play(this._sounds.has(name) ? name : fallback, opts); }
@@ -770,7 +771,7 @@ export class World {
     ctx.globalCompositeOperation = 'lighter';
     this.background.drawEmissive(ctx, cam, t);
     ctx.globalCompositeOperation = 'lighter';
-    for (const e of actors) if (e !== p && (e.elite || e.boss || e.def.undead || e.ghostly || e.state.telegraphGlow || e.state.armed)) e.drawEmissive(ctx, t);
+    for (const e of actors) if (e !== p && (e.elite || e.boss || e.state.telegraphGlow || e.state.armed)) e.drawEmissive(ctx, t);
     for (const pk of this.pickups) if (!pk.dead && cam.inView(pk.x, pk.y, 40)) pk.drawEmissive(ctx);
     this.events.drawEmissive(ctx);
     ctx.globalCompositeOperation = 'source-over';
@@ -831,6 +832,14 @@ export class World {
     for (const a of this.auras) L.add(p.x, p.y, a.radius * 2, a.color, 0.7);
     this.events.addLights(L);
     this.hazards.addLights(L);
+    // every creature carries a little light of its own, so it reads in the dark and at the edge of the screen
+    // (instead of a glow over its body, which washed it into the ground)
+    let mobLights = 0;
+    for (const e of this.enemies) {
+      if (e.dead || e.isProp || e.boss || e.elite || !cam.inView(e.x, e.y, 30)) continue;
+      if (++mobLights > 150) break;
+      L.add(e.x, e.y - e.radius * 0.5, e.radius * 2.6 + 18, '#ffffff', 0.4);
+    }
   }
 
   drawAuras(ctx) {
@@ -838,7 +847,7 @@ export class World {
     for (const a of this.auras) {
       const f = 0.85 + Math.sin(a.t * 8) * 0.1;
       ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = 0.18 * Math.min(1, a.time);
+      ctx.globalAlpha = 0.09 * Math.min(1, a.time);
       blit(ctx, glowSprite(a.color), p.x - a.radius * f, p.y - a.radius * f, a.radius * 2 * f, a.radius * 2 * f);
       ctx.globalAlpha = 0.65 * Math.min(1, a.time);
       ctx.strokeStyle = a.color; ctx.lineWidth = 3;

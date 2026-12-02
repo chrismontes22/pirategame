@@ -2,6 +2,7 @@
 // waves: from time `t` (s) spawn `rate` enemies/s (up to `max` alive) picked from `pool` (id: weight).
 // events: scripted moments — swarm (a wall of enemies crossing), ring (encirclement), elite (chest carrier),
 // boss (mid boss), finalBoss (stage boss; defeating it clears the stage).
+// randomEvents: big map events (game/MapEvents.js); hazards: the shorter telegraphed hazards that come between them.
 export const STAGES = {
   shores: {
     id: 'shores', name: 'Shipwreck Shores', order: 1, difficulty: 1,
@@ -10,6 +11,7 @@ export const STAGES = {
     ambient: '#8ca8b8', ambientNight: '#526280', lightStrength: 0.75, vignette: 0.52,
     hpMult: 1, damageMult: 1, xpMult: 1, goldMult: 1,
     randomEvents: ['shrine', 'treasure', 'barrage', 'goldenCrab', 'shrine', 'treasure'],
+    hazards: ['volley', 'broadside', 'crossfire'],
     props: ['barrel', 'crate'],
     waves: [
       { t: 0, rate: 1.3, max: 28, pool: { crab: 5, swab: 1 } },
@@ -50,6 +52,7 @@ export const STAGES = {
     ambient: '#5a6a96', lightStrength: 1, vignette: 0.6,
     hpMult: 1.7, damageMult: 1.25, xpMult: 1.15, goldMult: 1.3,
     randomEvents: ['shrine', 'treasure', 'barrage', 'goldenCrab', 'bloodMoon', 'shrine'],
+    hazards: ['storm', 'broadside', 'crossfire'],
     props: ['barrel', 'crate'],
     waves: [
       { t: 0, rate: 1.5, max: 32, pool: { wisp: 4, swab: 2 } },
@@ -90,6 +93,7 @@ export const STAGES = {
     ambient: '#8a6470', lightStrength: 0.85, vignette: 0.55,
     hpMult: 2.6, damageMult: 1.5, xpMult: 1.3, goldMult: 1.6,
     randomEvents: ['shrine', 'treasure', 'eruption', 'goldenCrab', 'bloodMoon', 'eruption'],
+    hazards: ['meteors', 'fissures', 'crossfire'],
     props: ['barrel', 'crate'],
     waves: [
       { t: 0, rate: 1.6, max: 34, pool: { imp: 4, swab: 1 } },

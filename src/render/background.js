@@ -19,6 +19,27 @@ import { glintSprite, ringSprite } from './fxSprites.js';
 //   6. drawEmissive()  lava and crack glow, flames, spores (after the lighting pass)
 const RES = 1.25;
 const MAX_CHUNKS = 34;
+// The baked ground is pushed back a little (less saturation and local contrast, slightly darker) so the
+// creatures and the attacks on top of it read first. Applied once per chunk when it is baked.
+const MUTE = {
+  shores: 'saturate(0.8) contrast(0.88) brightness(0.94)',
+  cove: 'saturate(0.82) contrast(0.92) brightness(0.94)',
+  caldera: 'saturate(0.85) contrast(0.92) brightness(0.95)',
+};
+let muteScratch = null;
+function mute(canvas, filter) {
+  const px = canvas.width;
+  if (!muteScratch || muteScratch.width !== px) { muteScratch = document.createElement('canvas'); muteScratch.width = muteScratch.height = px; }
+  const s = muteScratch.getContext('2d');
+  s.globalCompositeOperation = 'copy'; s.filter = 'none';
+  s.drawImage(canvas, 0, 0);
+  const ctx = canvas.getContext('2d');
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalCompositeOperation = 'copy'; ctx.filter = filter;
+  ctx.drawImage(muteScratch, 0, 0);
+  ctx.restore();
+}
 
 export class Background {
   constructor(terrainId, seed = 1337, map = null) {
@@ -62,6 +83,7 @@ export class Background {
     ctx.save(); ctx.scale(RES, RES);
     try { this.look.paint(ctx, x0, y0, S, mulberry32(hash2(cx, cy, this.seed)), this.map, info); } catch (err) { console.warn('terrain decor failed', err); }
     ctx.restore();
+    if (MUTE[this.id]) mute(canvas, MUTE[this.id]);
     const layout = this.map.layout(cx, cy);
     const chunk = { cx, cy, canvas, image: canvas, emissive, emisImage: emissive, lights: info.lights, anim: info.anim,
       foam: this.look.foam ? this._shoreline(x0, y0) : null, props: layout.props, used: 0 };

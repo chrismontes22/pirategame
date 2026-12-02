@@ -39,15 +39,21 @@ When you're not aiming manually, aimed weapons swing or fire at the nearest enem
 - **3 stages** (Shipwreck Shores, Fogbound Cove, Molten Caldera), each with its own enemies, mid-boss, final boss,
   terrain, weather and music. Shores goes from afternoon to dusk over the run.
 - **19 enemy types** with distinct behaviours: chargers, ranged casters, exploders, splitters, healers, pulsing
-  jellies and fleeing treasure crabs. Elites drop treasure chests.
-- **6 bosses** with telegraphed attack patterns (charges, slams with shockwaves, bullet spirals, barrages,
-  teleports, summons, kraken tentacles) and an enrage phase.
+  jellies and fleeing treasure crabs. Elites drop treasure chests. Many attacks are **telegraphed in red** on
+  the ground first: marlin knights mark their charge lane, brutes and golems their ground slam, musketeers
+  track you with a sight line before a fast shot, cultists call down a mark that hunts you and then locks,
+  and a lit powder monkey shows the reach of its blast.
+- **6 bosses** with telegraphed attack patterns (charges, slams with shockwaves, cleaves and breath cones,
+  rings of danger you escape by hugging the boss, crossfire lanes, fissures, hunting lightning marks, bullet
+  spirals, barrages, teleports, summons, kraken tentacles) and an enrage phase.
 - **The Tide (adaptive difficulty):** when a build gets strong enough that nothing reaches the captain,
   newly spawned regular enemies harden (more health, a little more damage and speed, knockback
   resistance) until the horde can press you again; it ebbs when the fight gets crowded and never drops
   below the stage's authored curve. Shown as *Tide xN* under the timer. Bosses are not affected.
 - **Random map events:** shrines with temporary blessings, buried treasure to dig up, cannon barrages, volcanic
-  eruptions, the Gilded Crab and the Blood Moon.
+  eruptions, the Gilded Crab and the Blood Moon. Between them come shorter **telegraphed hazards**, a little
+  more often late in the run: volleys, broadsides (parallel lanes sweeping across the island), crossfire,
+  lightning storms (Cove), meteors and fissures (Caldera).
 - **Dash** with i-frames, **kill combo** with an XP bonus and milestone rewards, and **pickups** (magnet, bomb,
   freeze, food, ability charge, gold, chests).
 - **Meta progression:** gold, a permanent upgrade shop (The Armory), hero unlocks, 27 achievements, a

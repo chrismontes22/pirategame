@@ -136,7 +136,7 @@ export function runAutotest(game, params) {
       };
       for (const e of w.enemies) if (!e.dead && !e.isProp && e.damage > 0) push(e.x, e.y, e.radius, 1 + e.radius / 16);
       for (const s of w.enemyShots) if (!s.dead) push(s.x, s.y, s.radius, 1.6);
-      for (const h of w.hazards.list) if (h.type === 'pool' || h.type === 'circle') push(h.x, h.y, h.r, 2.5);
+      for (const h of w.hazards.list) if (h.type === 'pool') push(h.x, h.y, h.r, 2.5);
       const goal = close > 120 ? w.pickups.find((pk) => (pk.type === 'chest' || pk.type === 'chestGold') && !pk.dead) || w.events.objects[0] : null;
       let tgt = goal, best = 380 * 380;
       if (!tgt && close > 120) for (const pk of w.pickups) { if (pk.dead || pk.type !== 'gem') continue; const d2 = (pk.x - p.x) ** 2 + (pk.y - p.y) ** 2; if (d2 < best) { best = d2; tgt = pk; } }
@@ -145,6 +145,22 @@ export function runAutotest(game, params) {
       fx += Math.cos(driftA) * 0.3; fy += Math.sin(driftA) * 0.3;
       // blocked by water or rocks: turn the drift
       if (Math.hypot(p.vx, p.vy) < 25 && Math.hypot(fx, fy) > 0.2) { if ((stuckT += 1) > 6) { driftA += 2.2; stuckT = 0; } } else stuckT = 0;
+      // standing in a red telegraph: step out the shortest safe way (roughly the way it wanted to go)
+      const H = w.hazards;
+      if (H.dangerAt(p.x, p.y, p.radius)) {
+        const want = Math.atan2(fy, fx);
+        let best = null, bestScore = -Infinity;
+        for (let i = 0; i < 16; i++) {
+          const a = (i * Math.PI) / 8;
+          for (const d of [45, 90, 150]) {
+            if (H.dangerAt(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, p.radius)) continue;
+            const s = Math.cos(a - want) * 0.5 - d / 60;
+            if (s > bestScore) { bestScore = s; best = a; }
+            break;
+          }
+        }
+        if (best !== null) { fx = Math.cos(best); fy = Math.sin(best); }
+      }
       if (Math.hypot(fx, fy) > 0.12) { const a = Math.atan2(fy, fx); for (const k of KEYS8[((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8]) keys.add(k); }
       if (close < 18 && p.dash.cd <= 0) game.input.press('dash');
       if (p.ability.ready && close < 60) { game.input.press('ability'); w.__abilityUses = (w.__abilityUses || 0) + 1; }

@@ -44,6 +44,11 @@ export const BEHAVIORS = {
     const p = w.player, st = e.state, def = e.def;
     const d = Math.hypot(p.x - e.x, p.y - e.y);
     const range = def.range || 300;
+    if (st.aiming > 0) {   // a marksman stands still while the red sight line settles on the captain
+      st.aiming -= w.dt;
+      e.vx *= 0.7; e.vy *= 0.7; e.facing = p.x > e.x ? 1 : -1;
+      return;
+    }
     if (d > range) steer(e, p.x, p.y, e.speed);
     else if (d < range * 0.6) steer(e, e.x * 2 - p.x, e.y * 2 - p.y, e.speed * 0.8);
     else { // strafe
@@ -54,6 +59,7 @@ export const BEHAVIORS = {
     if (st.fire <= 0 && d < range * 1.25 && w.camera.inView(e.x, e.y, -10)) {
       if (!w.canMobShoot()) { st.fire = rand(0.45, 1.0); return; }
       st.fire = def.fireRate * rand(0.85, 1.15);
+      if (def.aimed && w.hazards.mobCanAttack()) { aimedShot(e, w); return; }
       const a = angleTo(e.x, e.y, p.x + p.vx * 0.25, p.y + p.vy * 0.25);
       w.enemyShot(e.x, e.y - 8, a, def.shotSpeed || 190, e.damage, def.homing ? 'orb' : 'musketBall', { homing: def.homing, fromMob: true });
       if (!def.homing) w.particles.burst(e.x + Math.cos(a) * 16, e.y - 8 + Math.sin(a) * 16, 4, { type: 'smoke', add: false, color: 'rgba(220,220,220,0.5)', speedMin: 10, speedMax: 40, life: 0.5, size: 4, size2: 9 });
@@ -64,6 +70,13 @@ export const BEHAVIORS = {
   caster(e, w) {
     BEHAVIORS.ranged(e, w);
     const st = e.state;
+    if (e.def.marks) {   // calls a hunting mark down on the captain: it follows them, locks, then strikes
+      st.mark = (st.mark ?? rand(3, 6)) - w.dt;
+      if (st.mark <= 0 && w.camera.inView(e.x, e.y, -20) && w.hazards.mobCanAttack()) {
+        st.mark = rand(7, 9.5);
+        castMark(e, w);
+      }
+    }
     if (e.def.heals) {
       st.heal = (st.heal ?? rand(3, 6)) - w.dt;
       if (st.heal <= 0) {
@@ -85,9 +98,9 @@ export const BEHAVIORS = {
     st.t = (st.t ?? 0) - w.dt;
     if (st.mode === 'approach') {
       const d = steer(e, p.x, p.y, e.speed);
-      if (d < 280 && st.t <= 0 && w.camera.inView(e.x, e.y, 0)) {
-        st.mode = 'windup'; st.t = 0.65; st.angle = angleTo(e.x, e.y, p.x, p.y); st.telegraphGlow = true;
-        w.hazards.telegraphLine(e.x, e.y, st.angle, 420, 26, 0.65, null, e);
+      if (d < 280 && st.t <= 0 && w.camera.inView(e.x, e.y, 0) && w.hazards.mobCanAttack()) {
+        st.mode = 'windup'; st.t = 0.7; st.angle = angleTo(e.x, e.y, p.x, p.y); st.telegraphGlow = true;
+        w.hazards.telegraphLine(e.x, e.y, st.angle, 420, 26, 0.7, null, e, { mob: true });
       }
     } else if (st.mode === 'windup') {
       e.vx = 0; e.vy = 0;
@@ -108,12 +121,12 @@ export const BEHAVIORS = {
     st.t = (st.t ?? rand(2, 4)) - w.dt;
     if (!st.charging) {
       steer(e, p.x, p.y, e.speed);
-      if (st.t <= 0 && Math.hypot(p.x - e.x, p.y - e.y) < 260) { st.charging = true; st.t = 0.9; w.hazards.telegraphCircle(e.x, e.y, 95, 0.9, (h) => {
+      if (st.t <= 0 && Math.hypot(p.x - e.x, p.y - e.y) < 260 && w.hazards.mobCanAttack()) { st.charging = true; st.t = 0.9; w.hazards.telegraphCircle(e.x, e.y, 95, 0.9, (h) => {
         w.fx.ring(h.x, h.y, 95, '#9af0ff', 5, 0.35, 0.3);
         w.fx.bolt(h.x - 60, h.y - 20, h.x + 60, h.y + 20, '#c8a0ff', 2);
         w.audio.play('pulse', { volume: 0.5 });
-        if (Math.hypot(w.player.x - h.x, w.player.y - h.y) < 95 + w.player.radius) w.damagePlayer(e.damage * 1.2, e);
-      }, { color: '#b86af0', follow: e }); }
+        if (w.hazards.playerIn(h)) w.damagePlayer(e.damage * 1.2, e);
+      }, { follow: e, mob: true }); }
     } else {
       e.vx *= 0.9; e.vy *= 0.9;
       if (st.t <= 0) { st.charging = false; st.t = rand(3.5, 5); }
@@ -145,10 +158,61 @@ export const BEHAVIORS = {
         w.fx.explosion(h.x, h.y, 60, ['#ff9a4a', '#c0405a', '#5a1a2a'], { noDecal: false });
         w.shake(0.25);
         w.audio.play('explosion', { volume: 0.5 });
-        if (Math.hypot(w.player.x - h.x, w.player.y - h.y) < 70 + w.player.radius) w.damagePlayer(e.damage, e);
+        if (w.hazards.playerIn(h)) w.damagePlayer(e.damage, e);
       }, { color: '#ff5a3a' });
+    }
+  },
+
+  /** Heavy brawler: lumbers after the captain and, when close, plants its feet for a telegraphed ground slam. */
+  slammer(e, w) {
+    const p = w.player, st = e.state;
+    st.cd = (st.cd ?? rand(1.5, 3.5)) - w.dt;
+    if (st.slam > 0) {
+      st.slam -= w.dt;
+      e.vx *= 0.75; e.vy *= 0.75;
+      if (st.slam <= 0) { st.telegraphGlow = false; st.cd = rand(4.5, 6.5); }
+      return;
+    }
+    const d = steer(e, p.x, p.y, e.speed);
+    const R = (e.def.slam || 80) * (e.radius / e.def.radius);   // elites are bigger and slam wider
+    if (st.cd <= 0 && d < R + 45 && w.camera.inView(e.x, e.y, 0) && w.hazards.mobCanAttack()) {
+      st.slam = 1.3; st.telegraphGlow = true;
+      w.hazards.telegraphCircle(e.x, e.y, R, 0.95, (h) => {
+        w.fx.ring(h.x, h.y, R, e.def.slamColor || '#ffc890', 5, 0.3, 0.3);
+        w.fx.dust(h.x, h.y + 8, 12);
+        if (e.def.slamColor) w.fx.explosion(h.x, h.y, R * 0.55, ['#ffd27a', e.def.slamColor, '#3a2020'], { noDecal: true, noSmoke: true });
+        w.shake(0.16); w.audio.play('explosion', { volume: 0.38, pitch: 0.65 });
+        if (w.hazards.playerIn(h)) w.damagePlayer(e.damage * 1.15, e);
+      }, { follow: e, mob: true });
     }
   },
 
   static(e) { e.vx = 0; e.vy = 0; },
 };
+
+/** Marksman: a thin red sight line tracks the captain, locks, then a fast ball flies down it. */
+function aimedShot(e, w) {
+  const p = w.player, def = e.def, st = e.state;
+  const delay = 0.85, len = (def.range || 300) * 1.6;
+  st.aiming = delay + 0.15;
+  w.hazards.telegraphLine(e.x, e.y - 8, angleTo(e.x, e.y - 8, p.x, p.y), len, 16, delay, (h) => {
+    if (e.dead || e.freeze > 0 || e.stun > 0 || w.freezeTime > 0) return;
+    w.enemyShot(h.x, h.y, h.angle, (def.shotSpeed || 190) * 1.9, e.damage, 'musketBall', { fromMob: true, scale: 1.2 });
+    w.particles.burst(h.x + Math.cos(h.angle) * 16, h.y + Math.sin(h.angle) * 16, 5, { type: 'smoke', add: false, color: 'rgba(220,220,220,0.5)', speedMin: 10, speedMax: 50, life: 0.5, size: 4, size2: 10 });
+    w.audio.play('pistol', { volume: 0.35, pitch: 1.1 });
+  }, e, { aim: p, lockAt: 0.72, thin: true, mob: true, dy: -8 });
+  w.audio.play('warning', { volume: 0.12, pitch: 1.6 });
+}
+
+/** Cultist's mark: a circle hunts the captain for a moment, locks in place, then the strike falls. */
+function castMark(e, w) {
+  const p = w.player, R = 58;
+  w.fx.ring(e.x, e.y - 10, 40, '#e088ff', 3, 0.35);
+  w.hazards.telegraphCircle(p.x, p.y, R, 1.45, (h) => {
+    w.fx.bolt(h.x + rand(-30, 30), h.y - 260, h.x, h.y, '#e8a8ff', 4);
+    w.fx.explosion(h.x, h.y, R * 0.9, ['#ffe0ff', '#c060ff', '#401060'], { noSmoke: true });
+    w.shake(0.14); w.audio.play('zap', { volume: 0.5, pitch: 0.7 });
+    if (w.hazards.playerIn(h)) w.damagePlayer(e.damage * 1.1, e);
+  }, { track: p, lockAt: 0.55, mob: true });
+  w.audio.play('ghost', { volume: 0.3, pitch: 1.4 });
+}

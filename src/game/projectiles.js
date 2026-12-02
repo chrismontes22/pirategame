@@ -16,6 +16,7 @@ function windSprite() {
   windArc = bake(64, 64, (g) => {
     g.lineCap = 'round';
     g.beginPath(); g.arc(32 - 24 * 0.6, 32, 24, -1.1, 1.1);
+    g.strokeStyle = 'rgba(6,14,24,0.42)'; g.lineWidth = 6.5; g.stroke();   // dark edge: reads on bright sand too
     g.strokeStyle = '#c8f0ff'; g.lineWidth = 3.4; g.stroke();
     g.strokeStyle = '#ffffff'; g.lineWidth = 1.45; g.stroke();
   });
@@ -163,6 +164,14 @@ export class SlashArc extends Projectile {
     // so it is drawn fainter (and with one piece fewer in a busy fight) than a single cutlass arc
     const pieces = full ? (FX.busy > 0.5 ? 2 : 3) : 1;
     const m = ctx.getTransform();
+    // a faint dark smear under the bright arc: additive light alone vanishes on sand and bright grass
+    if (!full) {
+      ctx.globalAlpha = alpha * 0.3;
+      const center = this.angle - (this.span / 2) * this.dir + this.dir * this.span * (0.2 + 0.6 * k);
+      ctx.translate(this.x, this.y + 2); ctx.rotate(center); ctx.scale(s * 1.03, s * 1.03 * this.dir);
+      blit(ctx, crescentSprite('#0a1018', '#0a1018', this.thickness), -64, -64, 128, 128);
+      ctx.setTransform(m);
+    }
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = alpha * (full ? 0.27 : 0.50);
     for (let i = 0; i < pieces; i++) {
@@ -322,7 +331,7 @@ export class Zone extends Projectile {
     for (const e of this.world.queryEnemies(this.x, this.y, r)) {
       if (e.dead || e.invulnerable || e.spawnT < 0.15) continue;
       if (!e.canBeHitBy(this.uid, this.hitCd, this.world.time)) continue;
-      this.world.damageEnemy(e, this.damage, this.source, { noKnock: true, quiet: true });
+      this.world.damageEnemy(e, this.damage, this.source, { noKnock: true, quiet: true, tick: true });
       if (this.slow) e.applySlow(this.slow, 0.5);
       if (this.burn && !e.dead) e.applyBurn(this.burn.dps, this.burn.time, this.source);
     }

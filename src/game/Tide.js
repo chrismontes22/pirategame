@@ -20,11 +20,11 @@ export const TIDE = {
   nearTarget: (min) => 0.6 + 0.06 * Math.max(0, min - 2.5),  // wanted average number of enemies within reach
   targetLife: (min) => 5 + 0.35 * Math.max(0, min - 2.5),    // typical enemy lifetime (s), a runaway guard
   window: 8,                                                 // seconds averaged
-  rise: 0.035,                                               // max growth, log units/s (x1.42 per 10 s)
+  rise: 0.03,                                                // max growth, log units/s (x1.35 per 10 s)
   fall: 0.05,
   cap: (min) => 1 + 2 * Math.max(0, min - 2),                // safety ceiling on the multiplier
-  damageExp: 0.2, damageCap: 1.6,                            // damage x min(cap, boost^exp)
-  speedExp: 0.08, speedCap: 1.2,                             // speed  x min(cap, boost^exp)
+  damageExp: 0.15, damageCap: 1.4,                           // damage x min(cap, boost^exp)
+  speedExp: 0.07, speedCap: 1.15,                            // speed  x min(cap, boost^exp)
   knockExp: 0.35,                                            // knockback resistance 1 - boost^-exp
   banners: [2, 4, 8, 16],
 };

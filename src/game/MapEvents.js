@@ -1,6 +1,7 @@
 import { blit } from '../render/atlas.js';
 import { TAU, rand, pick, clamp } from '../core/math.js';
 import { glowSprite } from '../render/glow.js';
+import { lanePayload } from './hazards.js';
 
 // Random map events that keep each run fresh: shrines, buried treasure, cannon barrages,
 // volcanic eruptions, the Gilded Crab and the Blood Moon.
@@ -128,6 +129,9 @@ export class MapEvents {
     this.last = null;
     this.objects = [];
     this.bloodMoon = 0;
+    // smaller telegraphed hazards (volleys, broadsides, crossfire, storms, fissures) between the big events
+    this.hazardTimer = rand(70, 85);
+    this.lastHazard = null;
   }
 
   update(dt) {
@@ -139,6 +143,20 @@ export class MapEvents {
       if (ev === this.last) ev = pick(this.stage.randomEvents);
       this.last = ev;
       this.trigger(ev);
+      this.hazardTimer = Math.max(this.hazardTimer, 12);   // never stack a hazard right on top of an event
+    }
+    const hz = this.stage.hazards;
+    if (hz && !w.boss) {
+      this.hazardTimer -= dt;
+      if (this.hazardTimer <= 0) {
+        // they come a little more often as the run goes on
+        this.hazardTimer = rand(30, 42) * (w.time > 420 ? 0.85 : 1);
+        let ev = pick(hz);
+        if (ev === this.lastHazard) ev = pick(hz);
+        this.lastHazard = ev;
+        this.hazard(ev);
+        this.timer = Math.max(this.timer, 10);
+      }
     }
     for (const o of this.objects) o.update(dt);
     this.objects = this.objects.filter((o) => !o.dead);
@@ -183,7 +201,7 @@ export class MapEvents {
             const x = p.x + Math.cos(a) * d + p.vx * 0.5, y = p.y + Math.sin(a) * d + p.vy * 0.5;
             w.hazards.telegraphCircle(x, y, 62, 1.15, (h) => {
               w.explode(h.x, h.y, 62, 240 * w.spawner.stage.hpMult, null, { palette: volcanic ? ['#ffd27a', '#ff6a1a', '#5a2a1a'] : ['#fff2b0', '#ffb04a', '#ff5a1a'], shake: 0.14, sound: volcanic ? 'explosion' : 'cannon', volume: 0.5 });
-              if (Math.hypot(w.player.x - h.x, w.player.y - h.y) < 62 + w.player.radius) w.damagePlayer(14 * w.spawner.damageScale(), h);
+              if (w.hazards.playerIn(h)) w.damagePlayer(14 * w.spawner.damageScale(), h);
               if (volcanic && Math.random() < 0.4) w.hazards.pool(h.x, h.y, 40, 4, 10 * w.spawner.damageScale());
             }, { color: volcanic ? '#ff6a1a' : '#ff3a3a' });
           });
@@ -195,6 +213,79 @@ export class MapEvents {
         w.enemySpeedMult = 1.25; w.spawnRateMult = 1.5; w.xpEventMult = 2;
         w.banner('BLOOD MOON', 'Enemies are frenzied — but XP is doubled', 'danger');
         w.audio.play('bossRoar', { pitch: 0.7, volume: 0.6 });
+        break;
+      }
+    }
+  }
+
+  /** A short telegraphed hazard. Damage follows the stage's damage curve like the cannon barrage. */
+  hazard(ev) {
+    const w = this.w, p = w.player, dmg = 11 * w.spawner.damageScale(), cam = w.camera;
+    const L = Math.hypot(cam.viewW, cam.viewH) * 1.1;
+    switch (ev) {
+      case 'volley':
+      case 'meteors': {
+        const hot = ev === 'meteors';
+        w.banner(hot ? 'Falling stars of fire!' : 'Volley!', '', 'warn');
+        w.audio.play('warning', { volume: 0.4 });
+        for (let i = 0; i < 9; i++) w.schedule(0.3 + i * 0.16, () => {
+          const a = rand(TAU), d = i % 3 === 0 ? rand(0, 40) : rand(60, 300);
+          w.hazards.telegraphCircle(p.x + Math.cos(a) * d + p.vx * 0.4, p.y + Math.sin(a) * d + p.vy * 0.4, 58, 1.1, (h) => {
+            w.explode(h.x, h.y, 58, 200 * w.spawner.stage.hpMult, null, { palette: hot ? ['#ffd27a', '#ff6a1a', '#5a2a1a'] : ['#fff2b0', '#ffb04a', '#ff5a1a'], shake: 0.12, sound: hot ? 'explosion' : 'cannon', volume: 0.45 });
+            if (w.hazards.playerIn(h)) w.damagePlayer(dmg, h);
+            if (hot && Math.random() < 0.35) w.hazards.pool(h.x, h.y, 38, 3.5, dmg * 0.7);
+          }, { color: hot ? '#ff6a1a' : undefined });
+        });
+        break;
+      }
+      case 'broadside': {
+        // a ghost ship rakes the island: parallel lanes sweep across, one after another, with safe gaps between
+        w.banner('Broadside!', 'Step between the lanes', 'warn');
+        w.audio.play('warning', { volume: 0.5 });
+        const a = pick([0, Math.PI / 2, Math.PI / 4, -Math.PI / 4]) + rand(-0.12, 0.12), c = Math.cos(a), s = Math.sin(a);
+        const nx = -s, ny = c, spacing = 118, lanes = 6, off = rand(-spacing / 2, spacing / 2), dir = Math.random() < 0.5 ? 1 : -1;
+        const ox = p.x + p.vx * 0.5, oy = p.y + p.vy * 0.5;   // the lanes are laid out where the captain is heading
+        for (let i = 0; i < lanes; i++) {
+          const k = (i - (lanes - 1) / 2) * spacing * dir + off;
+          w.schedule(0.35 + i * 0.32, () => {
+            const cx = ox + nx * k, cy = oy + ny * k;
+            w.hazards.telegraphLine(cx - c * L / 2, cy - s * L / 2, a, L, 54, 1.2, (h) => lanePayload(w, h, dmg));
+          });
+        }
+        break;
+      }
+      case 'crossfire': {
+        w.banner('Crossfire!', '', 'warn');
+        w.audio.play('warning', { volume: 0.5 });
+        const base = rand(TAU), n = w.time > 420 ? 4 : 3;
+        for (let i = 0; i < n; i++) w.schedule(0.3 + i * 0.25, () => {
+          const a = base + (i * Math.PI) / n;
+          w.hazards.telegraphLine(p.x - Math.cos(a) * L / 2, p.y - Math.sin(a) * L / 2, a, L, 46, 1.15, (h) => lanePayload(w, h, dmg));
+        });
+        break;
+      }
+      case 'storm': {
+        w.banner('Lightning storm!', 'Keep moving', 'warn');
+        w.audio.play('thunder', { volume: 0.6, pitch: 0.8 });
+        for (let i = 0; i < 5; i++) w.schedule(0.4 + i * 0.6, () => {
+          w.hazards.telegraphCircle(p.x, p.y, 60, 1.3, (h) => {
+            w.fx.bolt(h.x + rand(-40, 40), h.y - 320, h.x, h.y, '#cfe8ff', 5);
+            w.explode(h.x, h.y, 60, 200 * w.spawner.stage.hpMult, null, { palette: ['#ffffff', '#9ad8ff', '#2a4a8a'], shake: 0.14, sound: 'thunder', volume: 0.5 });
+            if (w.hazards.playerIn(h)) w.damagePlayer(dmg, h);
+          }, { track: p, lockAt: 0.55 });
+        });
+        break;
+      }
+      case 'fissures': {
+        w.banner('The ground splits!', '', 'warn');
+        w.audio.play('warning', { volume: 0.5 });
+        for (let j = 0; j < 2; j++) w.schedule(0.3 + j * 0.9, () => {
+          const a0 = rand(TAU), d = rand(120, 240), cx = p.x + Math.cos(a0) * d, cy = p.y + Math.sin(a0) * d, base = rand(TAU);
+          for (let i = 0; i < 4; i++) {
+            const a = base + (i * TAU) / 4;
+            w.hazards.telegraphLine(cx, cy, a, 420, 40, 1.15, (h) => lanePayload(w, h, dmg, ['#ffd27a', '#ff6a1a', '#5a2a1a'], true), null, { color: '#ff5a1a' });
+          }
+        });
         break;
       }
     }

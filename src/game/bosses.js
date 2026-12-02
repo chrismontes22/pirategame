@@ -1,4 +1,5 @@
 import { TAU, angleTo, pick, rand } from '../core/math.js';
+import { lanePayload } from './hazards.js';
 
 // Boss AI. Each boss alternates between chasing and a set of telegraphed attack patterns.
 // Patterns are small state machines driven by st.t (time inside the current attack).
@@ -52,7 +53,7 @@ const ATTACKS = {
         w.fx.explosion(h.x, h.y, r * 0.8, o.palette || ['#ffe0a0', '#c8a070', '#6a4a30'], { noSmoke: false });
         w.hazards.shockwave(h.x, h.y, r * 2.6, 430, e.damage * 0.8, o.waveColor || '#ffb060');
         w.shake(0.55); w.audio.play('bigExplosion'); w.input?.rumble(0.8, 0.5, 250);
-        if (Math.hypot(w.player.x - h.x, w.player.y - h.y) < r + w.player.radius) w.damagePlayer(e.damage * 1.2, e);
+        if (w.hazards.playerIn(h)) w.damagePlayer(e.damage * 1.2, e);
         if (o.pools) for (let i = 0; i < o.pools; i++) { const a = rand(TAU), d = rand(r * 0.6, r * 1.8); w.hazards.pool(h.x + Math.cos(a) * d, h.y + Math.sin(a) * d, rand(40, 60), 5, e.damage * 0.6); }
       }, { follow: e });
       st.telegraphGlow = true;
@@ -122,7 +123,7 @@ const ATTACKS = {
         const x = w.player.x + Math.cos(a) * d + w.player.vx * 0.6, y = w.player.y + Math.sin(a) * d + w.player.vy * 0.6;
         setTimeoutSafe(w, i * 0.12, () => w.hazards.telegraphCircle(x, y, 64, 1.1, (h) => {
           w.explode(h.x, h.y, 64, 120, null, { palette: o.palette, enemyDamage: 90, shake: 0.18 });
-          if (Math.hypot(w.player.x - h.x, w.player.y - h.y) < 64 + w.player.radius) w.damagePlayer(e.damage * 0.8, e);
+          if (w.hazards.playerIn(h)) w.damagePlayer(e.damage * 0.8, e);
           if (o.pools && Math.random() < 0.5) w.hazards.pool(h.x, h.y, 44, 4, e.damage * 0.5);
         }));
       }
@@ -154,13 +155,111 @@ const ATTACKS = {
         w.hazards.telegraphCircle(x, y, 40, 0.9, (h) => {
           w.spawnEnemy('tentacle', h.x, h.y, { noChest: true, hpScale: e.maxHp / 60000 * 0.8 + 0.5 });
           w.fx.dust(h.x, h.y + 10, 10); w.shake(0.12);
-          if (Math.hypot(w.player.x - h.x, w.player.y - h.y) < 40 + w.player.radius) w.damagePlayer(e.damage * 0.7, e);
+          if (w.hazards.playerIn(h)) w.damagePlayer(e.damage * 0.7, e);
         }, { color: '#c0405a' });
       }
       w.audio.play('bossRoar', { pitch: 1.3, volume: 0.6 });
     }
     e.vx *= 0.9; e.vy *= 0.9;
     return st.t > 1.2;
+  },
+
+  /** Breath / cleave / point-blank broadside: a wedge toward the captain. */
+  cone(e, w, st, dt, o = {}) {
+    const windup = o.windup ?? 0.9, R = o.radius ?? 250, spread = o.spread ?? 1.2;
+    if (st.step === 0) {
+      st.step = 1; st.telegraphGlow = true;
+      const a = Math.atan2((w.player.y - e.y) / 0.85, w.player.x - e.x);   // in the cone's (ground-squashed) space
+      e.facing = Math.cos(a) > 0 ? 1 : -1;
+      w.hazards.telegraphCone(e.x, e.y, a, R, spread, windup, (h) => {
+        const pal = o.palette || ['#fff2b0', '#ffb04a', '#ff5a1a'];
+        for (let i = 0; i < 5; i++) {
+          const aa = h.angle + (i - 2) * (h.spread / 5), d = R * (0.45 + (i % 2) * 0.3);
+          w.fx.explosion(h.x + Math.cos(aa) * d, h.y + Math.sin(aa) * d * 0.85, R * 0.22, pal, { noDecal: i % 2 === 1, noSmoke: true });
+        }
+        w.shake(0.35); w.audio.play(o.sound || 'bigExplosion', { volume: 0.6 });
+        if (w.hazards.playerIn(h)) w.damagePlayer(e.damage * 1.1, e);
+      }, { follow: e });
+      w.audio.play('warning', { volume: 0.35 });
+    }
+    e.vx = 0; e.vy = 0;
+    return st.t > windup + 0.35;
+  },
+
+  /** A band of danger around the boss: hug the boss (inside the ring) or get well clear of it. */
+  ring(e, w, st, dt, o = {}) {
+    const windup = o.windup ?? 1.15, inner = o.inner ?? 120, outer = o.outer ?? 320;
+    if (st.step === 0) {
+      st.step = 1; st.telegraphGlow = true;
+      w.hazards.telegraphRing(e.x, e.y, inner, outer, windup, (h) => {
+        const mid = (inner + outer) / 2, n = 10, pal = o.palette || ['#e8fbff', '#6ad8ff', '#1a4a6a'];
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * TAU + rand(0.2);
+          w.fx.explosion(h.x + Math.cos(a) * mid, h.y + Math.sin(a) * mid * 0.85, (outer - inner) * 0.35, pal, { noDecal: true, noSmoke: true });
+        }
+        w.fx.shockwave(h.x, h.y, outer * 1.05, pal[1], 0.45);
+        w.shake(0.4); w.audio.play(o.sound || 'splash', { volume: 0.7 }); w.audio.play('bigExplosion', { volume: 0.4 });
+        if (w.hazards.playerIn(h)) w.damagePlayer(e.damage, e);
+      }, { follow: e });
+      w.banner(o.title || 'The tide crashes in!', 'Hug the boss or get well clear', 'warn');
+      w.audio.play('warning', { volume: 0.4 });
+    }
+    e.vx = 0; e.vy = 0;
+    return st.t > windup + 0.3;
+  },
+
+  /** Long lanes of fire crossing at the captain's position, one after another. */
+  crossfire(e, w, st, dt, o = {}) {
+    const n = o.lines ?? 3, L = o.length ?? 1000, gap = o.gap ?? 0.22, windup = o.windup ?? 1.05;
+    if (st.step === 0) {
+      st.step = 1;
+      const p = w.player, base = rand(TAU);
+      for (let i = 0; i < n; i++) {
+        const a = base + (i * Math.PI) / n;
+        w.schedule(i * gap, () => {
+          const cx = p.x + rand(-20, 20), cy = p.y + rand(-20, 20);
+          w.hazards.telegraphLine(cx - Math.cos(a) * L / 2, cy - Math.sin(a) * L / 2, a, L, o.width ?? 46, windup, (h) => lanePayload(w, h, e.damage * 0.8, o.palette));
+        });
+      }
+      w.audio.play('warning', { volume: 0.4 });
+    }
+    e.vx *= 0.9; e.vy *= 0.9;
+    return st.t > gap * n + 0.6;
+  },
+
+  /** Cracks race outward from the boss in a star, then erupt. */
+  fissures(e, w, st, dt, o = {}) {
+    const n = o.rays ?? 6, L = o.length ?? 460, windup = o.windup ?? 1.05;
+    if (st.step === 0) {
+      st.step = 1; st.telegraphGlow = true;
+      const base = angleTo(e.x, e.y, w.player.x, w.player.y) + (o.offset ?? 0);
+      for (let i = 0; i < n; i++) {
+        const a = base + (i * TAU) / n;
+        w.hazards.telegraphLine(e.x, e.y, a, L, o.width ?? 40, windup, (h) => lanePayload(w, h, e.damage * 0.85, o.palette || ['#ffd27a', '#ff6a1a', '#5a2a1a'], o.pools));
+      }
+      w.audio.play('bossRoar', { pitch: 1.2, volume: 0.5 });
+    }
+    e.vx = 0; e.vy = 0;
+    return st.t > windup + 0.4;
+  },
+
+  /** Hunting marks: circles that chase the captain, lock in place and strike, one after another. */
+  marks(e, w, st, dt, o = {}) {
+    const n = o.count ?? 3, gap = o.gap ?? 0.5, R = o.radius ?? 62;
+    if (st.step === 0) {
+      st.step = 1;
+      for (let i = 0; i < n; i++) w.schedule(i * gap, () => {
+        if (e.dead) return;
+        w.hazards.telegraphCircle(w.player.x, w.player.y, R, o.windup ?? 1.35, (h) => {
+          w.fx.bolt(h.x + rand(-40, 40), h.y - 300, h.x, h.y, o.bolt || '#bfe6ff', 5);
+          w.fx.explosion(h.x, h.y, R * 0.9, o.palette || ['#ffffff', '#9ad8ff', '#2a4a8a'], { noSmoke: true });
+          w.shake(0.18); w.audio.play(o.sound || 'thunder', { volume: 0.45, pitch: 1.3 });
+          if (w.hazards.playerIn(h)) w.damagePlayer(e.damage * 0.75, e);
+        }, { track: w.player, lockAt: 0.55 });
+      });
+    }
+    e.vx *= 0.9; e.vy *= 0.9;
+    return st.t > gap * n + 0.4;
   },
 };
 
@@ -194,6 +293,8 @@ export const BOSS_AI = {
       { name: 'charge', kind: 'charge', o: { mult: 7 }, cd: 2 },
       { name: 'slam', kind: 'slam', o: { radius: 140 }, cd: 2.2 },
       { name: 'summon', kind: 'summon', o: { id: 'swab', count: 8, dist: 110 }, cd: 2.5 },
+      { name: 'cleave', kind: 'cone', o: { radius: 230, spread: 1.5, palette: ['#fff0c0', '#d8b070', '#6a4a30'] }, cd: 1.8 },
+      { name: 'grog', kind: 'crossfire', o: { lines: 2, palette: ['#fff2b0', '#ffb04a', '#a05a1a'] }, cd: 2, enraged: true },
     ]);
   },
   barnacle(e, w, dt) {
@@ -202,7 +303,10 @@ export const BOSS_AI = {
       { name: 'charge', kind: 'charge', o: { mult: 8, windup: 0.7 }, cd: 1.8 },
       { name: 'crabs', kind: 'summon', o: { id: 'crab', count: 18, around: 'player', dist: 320 }, cd: 2.4 },
       { name: 'slam', kind: 'slam', o: { radius: 160 }, cd: 2 },
+      { name: 'broadside', kind: 'crossfire', o: { lines: 3 }, cd: 2 },
+      { name: 'tide', kind: 'ring', o: { inner: 130, outer: 330 }, cd: 2 },
       { name: 'spiral', kind: 'spiral', o: { arms: 3, sprite: 'barnacleShell', speed: 160, duration: 2.6 }, cd: 2, enraged: true },
+      { name: 'cannons', kind: 'cone', o: { radius: 300, spread: 0.9 }, cd: 1.6, enraged: true },
     ]);
   },
   siren(e, w, dt) {
@@ -213,6 +317,8 @@ export const BOSS_AI = {
       { name: 'homing', kind: 'fan', o: { count: 5, spread: 0.35, sprite: 'seaOrb', speed: 170, homing: true, sound: 'zap' }, cd: 1.8 },
       { name: 'drowned', kind: 'summon', o: { id: 'drowned', count: 6, dist: 100 }, cd: 2.5 },
       { name: 'burst', kind: 'radial', o: { count: 20, waves: 2, sprite: 'seaOrb', speed: 150, sound: 'zap' }, cd: 2 },
+      { name: 'whirl', kind: 'ring', o: { inner: 110, outer: 300, title: 'The Matron calls the tide!' }, cd: 2 },
+      { name: 'squall', kind: 'marks', o: { count: 3 }, cd: 1.8 },
     ], d < 260 ? -0.6 : 1);
   },
   admiral(e, w, dt) {
@@ -222,7 +328,10 @@ export const BOSS_AI = {
       { name: 'barrage', kind: 'barrage', o: { count: 12, title: 'Ghost ship broadside!' }, cd: 2.5 },
       { name: 'ghosts', kind: 'summon', o: { id: 'ghost', count: 12, around: 'player', dist: 300 }, cd: 2.5 },
       { name: 'spiral', kind: 'spiral', o: { arms: 4, sprite: 'seaOrb', speed: 150, duration: 2.8, turn: 0.22 }, cd: 2 },
+      { name: 'crossfire', kind: 'crossfire', o: { lines: 4, gap: 0.18 }, cd: 2 },
+      { name: 'lightning', kind: 'marks', o: { count: 4, gap: 0.45 }, cd: 2 },
       { name: 'charge', kind: 'charge', o: { mult: 7.5, windup: 0.6 }, cd: 1.5, enraged: true },
+      { name: 'grapeshot', kind: 'cone', o: { radius: 320, spread: 1.0, palette: ['#e8fff8', '#7dffe0', '#2a5a6a'] }, cd: 1.5, enraged: true },
     ], 1);
   },
   golem(e, w, dt) {
@@ -231,6 +340,8 @@ export const BOSS_AI = {
       { name: 'rocks', kind: 'barrage', o: { count: 8, title: 'Molten rocks!', palette: ['#ffd27a', '#ff6a1a', '#5a2a1a'], pools: true }, cd: 2.4 },
       { name: 'charge', kind: 'charge', o: { mult: 6.5, windup: 0.9 }, cd: 2 },
       { name: 'imps', kind: 'summon', o: { id: 'imp', count: 10, around: 'player', dist: 300 }, cd: 2 },
+      { name: 'fissures', kind: 'fissures', o: { rays: 6, length: 440, pools: true }, cd: 2.2 },
+      { name: 'breath', kind: 'cone', o: { radius: 280, spread: 1.0, palette: ['#ffd27a', '#ff6a1a', '#5a2a1a'], sound: 'fire' }, cd: 1.8 },
     ]);
   },
   kraken(e, w, dt) {
@@ -239,6 +350,8 @@ export const BOSS_AI = {
       { name: 'fire', kind: 'radial', o: { count: 22, waves: 3, sprite: 'fireball', speed: 170, sound: 'fire' }, cd: 2 },
       { name: 'eruption', kind: 'barrage', o: { count: 14, title: 'The caldera erupts!', palette: ['#ffd27a', '#ff6a1a', '#5a2a1a'], pools: true }, cd: 2.5 },
       { name: 'spiral', kind: 'spiral', o: { arms: 5, sprite: 'fireball', speed: 140, duration: 3, turn: 0.2 }, cd: 2 },
+      { name: 'boil', kind: 'ring', o: { inner: 170, outer: 400, palette: ['#ffe0a0', '#ff6a1a', '#5a1a1a'], sound: 'fire', title: 'The sea boils!' }, cd: 2 },
+      { name: 'rift', kind: 'fissures', o: { rays: 8, length: 520, pools: true }, cd: 2.2 },
       { name: 'cultists', kind: 'summon', o: { id: 'cultist', count: 8, around: 'player', dist: 320 }, cd: 2.5, enraged: true },
     ], 1);
   },

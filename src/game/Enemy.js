@@ -3,7 +3,8 @@ import { TAU, clamp, easeOutBack, rand } from '../core/math.js';
 import { BEHAVIORS } from './behaviors.js';
 import { BOSS_AI } from './bosses.js';
 import { getShadowSprite, glowSprite } from '../render/glow.js';
-import { ringSprite, groundRingSprite } from '../render/fxSprites.js';
+import { ringSprite, groundRingSprite, telegraphSprite } from '../render/fxSprites.js';
+import { DANGER } from './hazards.js';
 import { moveModeOf } from './terrainDefs.js';
 
 let NEXT_ID = 1;
@@ -69,7 +70,7 @@ export class Enemy {
       this.burn -= dt; this.burnTick -= dt;
       if (this.burnTick <= 0) {
         this.burnTick = 0.5;
-        w.damageEnemy(this, this.burnDps * 0.5, this.burnSource, { noKnock: true, color: '#ff9a3a', noCrit: true, quiet: true });
+        w.damageEnemy(this, this.burnDps * 0.5, this.burnSource, { noKnock: true, color: '#ff9a3a', noCrit: true, quiet: true, tick: true });
         if (Math.random() < 0.8) w.particles.spawn({ x: this.x + rand(-6, 6), y: this.y - rand(0, 12), vy: -40, type: 'glow', color: '#ff7a2a', size: 5, size2: 1, life: 0.4 });
         if (this.dead) return;
       }
@@ -143,6 +144,12 @@ export class Enemy {
     const sink = !this.flying && this.wade > 0 ? Math.min(0.5, this.wade * 0.22 + (this.wade > 1 ? 0.18 : 0)) * size * 0.9 : 0;
     const vis = (size * 0.9 - sink + size * 0.1 * (sink > 0 ? 0 : 1)) / size;   // visible fraction of the sprite box
     const footY = this.y + size * 0.36;
+    // a lit powder monkey shows the reach of its blast (it also goes off if it is killed this close)
+    if (this.def.behavior === 'exploder' && this.state.armed && spawnK > 0.5) {
+      const R = 60, k = 0.75 + Math.sin(t * 16 + this.id) * 0.25;
+      ctx.globalAlpha = this.alpha * k;
+      blit(ctx, telegraphSprite(DANGER), this.x - R, this.y - R * 0.85, R * 2, R * 1.7);
+    }
     // crisp tactical ground ring beneath hostile foes (just like Hades / reference art)
     if (!this.isProp && spawnK > 0.2) {
       const ringW = Math.max(24, this.radius * 2.55) * spawnK;
@@ -219,12 +226,9 @@ export class Enemy {
         ctx.globalAlpha = 0.25 + Math.sin(t * 3 + 1.2) * 0.08;
         blit(ctx, glowSprite('#38ff8c'), this.x - er, this.y - er * 1.1, er * 2, er * 2);
       }
-    } else if (this.def.undead || this.ghostly) {
-      // subtle eerie emerald undead aura so skeletons & ghosts pop in dim lighting
-      const r = this.radius * 1.8;
-      ctx.globalAlpha = 0.16 + Math.sin(t * 4 + this.id) * 0.05;
-      blit(ctx, glowSprite(this.ghostly ? '#58ffd8' : '#46ff7a'), this.x - r, this.y - r * 1.1, r * 2, r * 2);
     }
+    // (regular creatures get no glow over their bodies: an additive wash flattens them into the ground;
+    // World.collectLights gives each one a little light of its own instead)
     if (this.state.telegraphGlow) {
       ctx.globalAlpha = 0.72;
       const r = this.radius * 2.4;

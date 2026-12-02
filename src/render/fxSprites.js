@@ -57,7 +57,7 @@ export const poolSprite = (color) => cached('pool' + color, () => bake(128, 128,
 /** Aura ring used by the lantern weapons. */
 export const auraSprite = (color) => cached('aura' + color, () => bake(128, 128, (g) => {
   const gr = g.createRadialGradient(64, 64, 12, 64, 64, 63);
-  gr.addColorStop(0, withAlpha(color, 0)); gr.addColorStop(0.75, withAlpha(color, 0.14)); gr.addColorStop(0.97, withAlpha(color, 0.45)); gr.addColorStop(1, withAlpha(color, 0));
+  gr.addColorStop(0, withAlpha(color, 0)); gr.addColorStop(0.6, withAlpha(color, 0.07)); gr.addColorStop(0.92, withAlpha(color, 0.32)); gr.addColorStop(1, withAlpha(color, 0));
   g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
 }));
 

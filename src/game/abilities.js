@@ -62,7 +62,7 @@ export const ABILITY_IMPL = {
       w.explode(h.x, h.y, 250, 170 * m, src, { palette: ['#e8eef4', '#9aa8b8', '#4a5262'], knock: 4, shake: 0.8, sound: 'bigExplosion' });
       for (const e of w.queryEnemies(h.x, h.y, 250)) if (!e.dead) e.stun = Math.max(e.stun, 2);
       w.fx.shockwave(h.x, h.y, 320, '#bfe6ff', 0.5);
-    }, { color: '#7ad8ff', follow: p });
+    }, { color: '#7ad8ff', follow: p, friendly: true });
     w.audio.play('ability');
   },
 };
