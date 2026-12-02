@@ -47,7 +47,9 @@ export class HUD {
 
     this.timer = h('div', { class: 'hud-timer' }, '00:00');
     this.stageName = h('div', { class: 'hud-stage' }, world.stage.name);
-    r.append(h('div', { class: 'hud-center' }, this.stageName, this.timer));
+    // the Tide (game/Tide.js): how much tougher the horde has grown to match the build
+    this.tide = h('div', { class: 'hud-tide hidden', title: 'The Tide: enemies grow tougher when your build overpowers them' });
+    r.append(h('div', { class: 'hud-center' }, this.stageName, this.timer, this.tide));
 
     this.bossName = h('div', { class: 'boss-name' });
     this.bossFill = h('div', { class: 'boss-fill' });
@@ -118,6 +120,11 @@ export class HUD {
       this.timer.textContent = formatTime(w.time);
       const toBoss = CONFIG.RUN_LENGTH - w.time;
       this.timer.classList.toggle('urgent', !w.stageCleared && toBoss > 0 && toBoss < 30);
+    });
+    this.set('tide', w.tide ? Math.round(w.tide.boost * 10) : 10, (v) => {
+      this.tide.classList.toggle('hidden', v < 12);
+      this.tide.textContent = 'Tide x' + (v / 10).toFixed(1);
+      this.tide.classList.toggle('high', v >= 40);
     });
     this.set('kills', w.stats.kills, (v) => (this.kills.textContent = formatNumber(v)));
     this.set('gold', Math.round(w.stats.gold), (v) => (this.gold.textContent = formatNumber(v)));

@@ -3,6 +3,7 @@ import { TAU, rand } from '../../core/math.js';
 import { glowSprite, getShadowSprite } from '../../render/glow.js';
 import { Weapon } from './Weapon.js';
 import { Zone } from '../projectiles.js';
+import { FX, fxCount } from '../../render/fxBudget.js';
 
 /** Parrot Squadron / Phoenix Flock: companions that orbit the player and dive at enemies.
  *  Also used (with opts.fixedAmount / opts.lifetime) by the Squawk Storm ability. */
@@ -56,12 +57,13 @@ export class ParrotFlock extends Weapon {
         b.vx = (dx / d) * sp; b.vy = (dy / d) * sp;
         if (evo) {
           b.trail -= dt;
-          if (b.trail <= 0) { b.trail = 0.12; w.addProjectile(new Zone(w, this, { x: b.x, y: b.y + 14, radius: 22 * s.area, life: 1.2, tick: 0.3, damage: s.damage * 0.25, kind: 'fire' })); }
+          // fewer, slightly larger and hotter patches than before: same burn, a third of the pools/embers on screen
+          if (b.trail <= 0) { b.trail = 0.18; w.addProjectile(new Zone(w, this, { x: b.x, y: b.y + 14, radius: 25 * s.area, life: 1.2, tick: 0.3, damage: s.damage * 0.3, kind: 'fire' })); }
         }
         if (d < 14 + t.radius * 0.6) {
           w.damageEnemy(t, s.damage, this, { kx: dx / d, ky: dy / d, knock: s.knockback });
           if (evo) w.explode(t.x, t.y, 48 * s.area, s.damage * 0.6, this, { palette: ['#fff2b0', '#ffb04a', '#ff5a1a'], shake: 0.04, quiet: true, noDecal: true });
-          w.particles.burst(t.x, t.y - 6, 5, { type: 'shard', add: false, color: evo ? ['#ffd27a', '#ff7a2a'] : ['#e8402a', '#3a8aff', '#ffd23a'], speedMin: 40, speedMax: 160, life: 0.5, size: 2.4, drag: 4 });
+          w.particles.burst(t.x, t.y - 6, fxCount(5), { type: 'shard', add: false, color: evo ? ['#ffd27a', '#ff7a2a'] : ['#e8402a', '#3a8aff', '#ffd23a'], speedMin: 40, speedMax: 160, life: 0.5, size: 2.4, drag: 4 });
           b.state = 'return'; b.cd = s.cooldown;
         }
       }
@@ -94,7 +96,7 @@ export class ParrotFlock extends Weapon {
   drawEmissive(ctx) {
     if (!this.def.evolved) return;
     ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = 0.30;
+    ctx.globalAlpha = 0.30 * FX.alpha;
     for (const b of this.birds) blit(ctx, glowSprite('#ff8a2a'), b.x - 15, b.y - 15, 30, 30);
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   }

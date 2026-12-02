@@ -3,6 +3,7 @@ import { TAU, approach, rand } from '../../core/math.js';
 import { glowSprite } from '../../render/glow.js';
 import { Weapon } from './Weapon.js';
 import { Zone } from '../projectiles.js';
+import { FX } from '../../render/fxBudget.js';
 
 /** Storm Lantern / Wrath of the Storm: lightning strikes on random enemies. */
 export class Lightning extends Weapon {
@@ -15,7 +16,7 @@ export class Lightning extends Weapon {
     const w = this.world;
     w.fx.bolt(x + rand(-50, 50), y - 460, x, y, '#bfe6ff', 3.2, 0.25);
     w.explode(x, y, 34 * s.area, s.damage, this, { palette: ['#ffffff', '#bfe6ff', '#6aa8ff'], shake: 0.04, noSmoke: true, sound: 'thunder', volume: 0.35, knock: s.knockback, decalColor: 'rgba(20,20,40,0.35)' });
-    w.flashLight(x, y, 130, '#bfe6ff', 0.10);
+    if (FX.busy < 0.5) w.flashLight(x, y, 130, '#bfe6ff', 0.10);
     let cur = { x, y };
     for (let c = 0; c < chains; c++) {
       const nxt = w.nearestEnemy(cur.x, cur.y, 180, (e) => !hitSet.has(e.id));
@@ -105,7 +106,7 @@ export class Doubloons extends Weapon {
     if (this.alpha <= 0.02) return;
     const col = this.def.evolved ? '#ffd24a' : '#6aff9a';
     ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = 0.24 * this.alpha;
+    ctx.globalAlpha = 0.24 * this.alpha * FX.alpha;
     for (const c of this.coins) blit(ctx, glowSprite(col), c.x - 12, c.y - 12, 24, 24);
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   }

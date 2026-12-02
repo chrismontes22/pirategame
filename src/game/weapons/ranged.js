@@ -1,9 +1,10 @@
 import { TAU, rand } from '../../core/math.js';
 import { Weapon } from './Weapon.js';
 import { Bullet, ChainBall } from '../projectiles.js';
+import { FX, fxCount } from '../../render/fxBudget.js';
 
 function muzzle(w, x, y, a, color = '#ffd27a') {
-  w.particles.burst(x + Math.cos(a) * 18, y + Math.sin(a) * 18, 4, { type: 'spark', color: ['#ffffff', color], angle: a, spread: 0.7, speedMin: 150, speedMax: 340, life: 0.14, size: 4, width: 2 });
+  w.particles.burst(x + Math.cos(a) * 18, y + Math.sin(a) * 18, fxCount(4), { type: 'spark', color: ['#ffffff', color], angle: a, spread: 0.7, speedMin: 150, speedMax: 340, life: 0.14, size: 4, width: 2 });
   w.particles.spawn({ x: x + Math.cos(a) * 20, y: y + Math.sin(a) * 20, type: 'glow', color, alpha: 0.6, size: 8, size2: 2, life: 0.09 });
   w.particles.spawn({ x: x + Math.cos(a) * 22, y: y + Math.sin(a) * 22, vx: Math.cos(a) * 30, vy: Math.sin(a) * 30 - 10, type: 'smoke', add: false, color: 'rgba(220,220,230,0.4)', size: 5, size2: 11, life: 0.5, drag: 2 });
 }
@@ -27,7 +28,7 @@ export class Flintlock extends Weapon {
       muzzle(w, p.x, p.y - 6, base, '#ff8a3a');
       w.audio.play('fire', { volume: 0.7 });
       w.audio.play('pistol', { pitch: 0.8 });
-      w.camera.kick(-Math.cos(base) * 3, -Math.sin(base) * 3);
+      w.camera.kick(-Math.cos(base) * 3 * (1 - FX.busy), -Math.sin(base) * 3 * (1 - FX.busy));
       return;
     }
     for (let i = 0; i < s.amount; i++) {
@@ -71,7 +72,7 @@ export class Harpoon extends Weapon {
       const a = (k * TAU) / 6 + rand(0.3);
       w.addProjectile(new Bullet(w, this, { x: b.x, y: b.y, vx: Math.cos(a) * 430, vy: Math.sin(a) * 430, radius: 7, damage: s.damage * 0.4, pierce: 2, life: 0.45, knockback: 0.5, sprite: 'shard', glow: '#d88aff', glowSize: 7 }));
     }
-    w.fx.sparkle(b.x, b.y, '#e8b0ff', 6);
+    w.fx.sparkle(b.x, b.y, '#e8b0ff', fxCount(6));
   }
 }
 

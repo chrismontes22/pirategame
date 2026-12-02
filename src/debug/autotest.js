@@ -4,6 +4,8 @@ import { CONFIG } from '../config.js';
 import { WEAPONS } from '../data/weapons.js';
 import { PASSIVES } from '../data/passives.js';
 import { atlasStats } from '../render/atlas.js';
+import { SHOP_UPGRADES } from '../data/shop.js';
+import { rollChoices, applyChoice } from '../game/upgrades.js';
 window.__atlasStats = atlasStats;
 
 export function runAutotest(game, params) {
@@ -25,7 +27,23 @@ export function runAutotest(game, params) {
   const startAt = Number(params.get('start') || 0);
   const speed = Number(params.get('speed') || 8);
   const god = params.has('god');
-  const report = { errors, levelups: 0, chests: 0, picks: [] };
+  const report = { errors, levelups: 0, chests: 0, picks: [], timeline: [] };
+  // per-30s difficulty telemetry: damage taken, how many enemies were near the player, level...
+  const tl = { next: 30, dmg: 0, kills: 0, nearSum: 0, nearN: 0, minHp: 1 };
+  const sample = (w) => {
+    const p = w.player;
+    let near = 0;
+    for (const e of w.enemies) if (!e.dead && !e.isProp && (e.x - p.x) ** 2 + (e.y - p.y) ** 2 < 120 * 120) near++;
+    tl.nearSum += near; tl.nearN++;
+    tl.minHp = Math.min(tl.minHp, p.hp / p.stats.maxHp);
+    if (w.time >= tl.next) {
+      tl.next += 30;
+      report.timeline.push({ t: Math.round(w.time), lvl: p.level, hp: Math.round(p.hp), maxHp: Math.round(p.stats.maxHp), minHp: +tl.minHp.toFixed(2),
+        dmg: Math.round(w.stats.damageTaken - tl.dmg), kills: w.stats.kills - tl.kills, en: w.enemyCount, near: +(tl.nearSum / Math.max(1, tl.nearN)).toFixed(2),
+        tide: w.tide ? +w.tide.boost.toFixed(2) : undefined, life: w.tide ? +w.tide.life.toFixed(1) : undefined, tnear: w.tide ? +w.tide.near.toFixed(2) : undefined, pr: w.projectiles.length, pa: w.particles.active.length });
+      tl.dmg = w.stats.damageTaken; tl.kills = w.stats.kills; tl.nearSum = 0; tl.nearN = 0; tl.minHp = 1;
+    }
+  };
   const timing = { upd: 0, updN: 0, ren: 0, renN: 0, fpsMin: 999, fpsSum: 0, fpsN: 0 };
   setInterval(() => { if (game.world && game.state === 'playing') { timing.fpsMin = Math.min(timing.fpsMin, game.fps); timing.fpsSum += game.fps; timing.fpsN++; } }, 500);
 
@@ -40,6 +58,22 @@ export function runAutotest(game, params) {
   }
 
   game.save.data.tutorialSeen = true;
+  // meta=max: every Armory upgrade at max rank (in memory only, the save is not touched)
+  if (params.get('meta') === 'max') game.save.upgradeRank = (id) => SHOP_UPGRADES.find((u) => u.id === id)?.max || 0;
+  // pick=smart: take evolutions, then weapon levels and evolution items, like a player chasing a build
+  if (params.get('pick') === 'smart') {
+    game.openLevelUp = function () {
+      const w = this.world, p = w.player;
+      w.pendingLevelUps--;
+      const enables = (c) => p.weapons.some((x) => x.def.evolution?.requires === c.id);
+      const strong = new Set(['captainsHat', 'hourglass', 'spyglass', 'extraBarrel', 'ironHull', 'grogFlask']);
+      const score = (c) => c.kind === 'evolution' ? 100 : c.kind === 'weapon' ? (c.isNew ? 40 : 60 + c.level)
+        : c.kind === 'passive' ? (enables(c) ? 55 : strong.has(c.id) ? 45 : 25) : 0;
+      const cs = rollChoices(w).sort((a, b) => score(b) - score(a));
+      applyChoice(w, cs[0]);
+      report.levelups++; report.picks.push(cs[0].name);
+    };
+  }
   game.startRun({ characterId: params.get('char') || 'mara', stageId: params.get('stage') || 'shores', endless: params.has('endless'), cursed: params.has('cursed') });
 
   const wait = setInterval(() => {
@@ -52,9 +86,18 @@ export function runAutotest(game, params) {
       w.time = startAt;
       w.spawner.eventIdx = w.stage.events.findIndex((e) => e.t >= startAt - 1);
       if (w.spawner.eventIdx < 0) w.spawner.eventIdx = w.stage.events.length;
-      w.player.addXp(4000);
+      w.pendingLevelUps += w.player.addXp(Number(params.get('xp') || 4000));
     }
     for (const id of (params.get('give') || '').split(',').filter(Boolean)) if (WEAPONS[id]) w.addWeapon(id);
+    tl.next = Math.floor(w.time / 30) * 30 + 30;
+    // remember the last blows the captain took (who / how much), to explain deaths
+    report.hits = [];
+    const origDmg = w.damagePlayer.bind(w);
+    w.damagePlayer = (amount, src) => {
+      const before = w.player.hp;
+      origDmg(amount, src);
+      if (w.player.hp < before) { report.hits.push([+w.time.toFixed(1), Math.round(before - w.player.hp), src?.def?.id || src?.sprite || src?.type || '?']); if (report.hits.length > 12) report.hits.shift(); }
+    };
     // runtime-toggleable render skipping for performance bisection (window.__skip = new Set([...]))
     window.__skip = new Set();
     const skip = (obj, name, key) => { const f = obj[name]; obj[name] = function (...a) { if (window.__skip.has(key)) return; return f.apply(this, a); }; };
@@ -75,8 +118,48 @@ export function runAutotest(game, params) {
       if (params.has('bosshp') && w.boss) { w.boss.maxHp *= Number(params.get('bosshp')); w.boss.hp = w.boss.maxHp; w.boss.x = w.player.x + 160; w.boss.y = w.player.y; }
     }
     if (params.has('noweather')) w.weather.kind = 'none';
+    if (params.has('notide')) w.tide.update = () => {};
     w.player.recompute();
-    let dirT = 0, dir = 0;
+    let dirT = 0, dir = 0, driftA = Math.random() * 6.28, stuckT = 0;
+    // bot=kite: a competent-player stand-in. Steers away from nearby enemies and shots, drifts toward
+    // gems and chests, dashes out of contact. Decides once per tick (speed sim steps), so keep speed low.
+    const KEYS8 = [['KeyD'], ['KeyD', 'KeyS'], ['KeyS'], ['KeyS', 'KeyA'], ['KeyA'], ['KeyA', 'KeyW'], ['KeyW'], ['KeyW', 'KeyD']];
+    const kiteBot = (w, keys) => {
+      const p = w.player;
+      let fx = 0, fy = 0, close = Infinity;
+      const push = (x, y, r, k) => {
+        const dx = p.x - x, dy = p.y - y, d2 = dx * dx + dy * dy;
+        if (d2 > 280 * 280) return;
+        const d = Math.sqrt(d2) || 1, f = k * 2600 / Math.max(400, d2);
+        fx += (dx / d) * f; fy += (dy / d) * f;
+        close = Math.min(close, d - r - p.radius);
+      };
+      for (const e of w.enemies) if (!e.dead && !e.isProp && e.damage > 0) push(e.x, e.y, e.radius, 1 + e.radius / 16);
+      for (const s of w.enemyShots) if (!s.dead) push(s.x, s.y, s.radius, 1.6);
+      for (const h of w.hazards.list) if (h.type === 'pool' || h.type === 'circle') push(h.x, h.y, h.r, 2.5);
+      const goal = close > 120 ? w.pickups.find((pk) => (pk.type === 'chest' || pk.type === 'chestGold') && !pk.dead) || w.events.objects[0] : null;
+      let tgt = goal, best = 380 * 380;
+      if (!tgt && close > 120) for (const pk of w.pickups) { if (pk.dead || pk.type !== 'gem') continue; const d2 = (pk.x - p.x) ** 2 + (pk.y - p.y) ** 2; if (d2 < best) { best = d2; tgt = pk; } }
+      if (tgt) { const dx = tgt.x - p.x, dy = tgt.y - p.y, d = Math.hypot(dx, dy) || 1, k = goal ? 1.1 : 0.55; fx += (dx / d) * k; fy += (dy / d) * k; }
+      driftA += (Math.random() - 0.5) * 0.3;
+      fx += Math.cos(driftA) * 0.3; fy += Math.sin(driftA) * 0.3;
+      // blocked by water or rocks: turn the drift
+      if (Math.hypot(p.vx, p.vy) < 25 && Math.hypot(fx, fy) > 0.2) { if ((stuckT += 1) > 6) { driftA += 2.2; stuckT = 0; } } else stuckT = 0;
+      if (Math.hypot(fx, fy) > 0.12) { const a = Math.atan2(fy, fx); for (const k of KEYS8[((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8]) keys.add(k); }
+      if (close < 18 && p.dash.cd <= 0) game.input.press('dash');
+      if (p.ability.ready && close < 60) { game.input.press('ability'); w.__abilityUses = (w.__abilityUses || 0) + 1; }
+    };
+    const runSteps = (w) => {
+      for (let i = 0; i < speed; i++) {
+        if (god) w.player.hp = w.player.stats.maxHp;
+        const t0 = performance.now();
+        w.update(CONFIG.FIXED_DT);
+        timing.upd += performance.now() - t0; timing.updN++;
+        sample(w);
+        if (game.checkInterrupts()) break;
+      }
+      if (w.time >= target) { clearInterval(tick); finish('time'); }
+    };
     const tick = setInterval(() => {
       try {
         if (params.has('stopat') && w.time >= Number(params.get('stopat'))) {
@@ -97,6 +180,9 @@ export function runAutotest(game, params) {
         dirT -= 1;
         if (dirT <= 0) { dirT = 40 + Math.random() * 60; dir = (dir + 1 + ((Math.random() * 3) | 0)) % 8; }
         keys.clear();
+        const afkNow = params.has('afk') || (params.has('afkat') && w.time >= Number(params.get('afkat')));
+        if (params.get('bot') === 'kite' && !afkNow) { kiteBot(w, keys); return runSteps(w); }
+        if (afkNow) return runSteps(w); // stand still and let the build do the work
         const map = [['KeyD'], ['KeyD', 'KeyS'], ['KeyS'], ['KeyS', 'KeyA'], ['KeyA'], ['KeyA', 'KeyW'], ['KeyW'], ['KeyW', 'KeyD']];
         const chest = w.pickups.find((pk) => (pk.type === 'chest' || pk.type === 'chestGold') && !pk.dead) || w.events.objects[0];
         if (chest) { // head for treasure / shrines like a player would
@@ -112,6 +198,7 @@ export function runAutotest(game, params) {
           const t0 = performance.now();
           w.update(CONFIG.FIXED_DT);
           timing.upd += performance.now() - t0; timing.updN++;
+          sample(w);
           if (game.checkInterrupts()) break;
         }
         if (w.time >= target) { clearInterval(tick); finish('time'); }

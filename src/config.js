@@ -6,7 +6,7 @@ export const CONFIG = {
   MAX_DPR: 2,
   RUN_LENGTH: 12 * 60,       // final boss arrives at this time (seconds)
   MAX_ENEMIES: 420,
-  GEM_CAP: 320,              // beyond this, gems merge into a single big gem
+  GEM_CAP: 240,              // beyond this, gems merge into a single big gem
   CHUNK_SIZE: 512,           // background chunk size (world units)
   MAX_WEAPONS: 6,
   MAX_PASSIVES: 6,

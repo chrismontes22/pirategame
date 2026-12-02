@@ -11,6 +11,7 @@ import { MenuBackdrop } from './MenuBackdrop.js';
 import { AchievementTracker } from './achievements.js';
 import { rollChoices, applyChoice, rollChest } from './upgrades.js';
 import { UI } from '../ui/UI.js';
+import { FX } from '../render/fxBudget.js';
 
 // Top-level application: owns the systems, the main loop and the flow between menus and runs.
 export class Game {
@@ -217,6 +218,7 @@ export class Game {
 
   quitToMenu() {
     this.world = null;
+    FX.busy = 0; FX.alpha = 1; FX.hitRate = 0;   // the menu backdrop's effects draw at full strength
     this.setState('menu');
     this.ui.showTitle();
     this.audio.playMusic('title');

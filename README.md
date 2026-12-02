@@ -42,6 +42,10 @@ When you're not aiming manually, aimed weapons swing or fire at the nearest enem
   jellies and fleeing treasure crabs. Elites drop treasure chests.
 - **6 bosses** with telegraphed attack patterns (charges, slams with shockwaves, bullet spirals, barrages,
   teleports, summons, kraken tentacles) and an enrage phase.
+- **The Tide (adaptive difficulty):** when a build gets strong enough that nothing reaches the captain,
+  newly spawned regular enemies harden (more health, a little more damage and speed, knockback
+  resistance) until the horde can press you again; it ebbs when the fight gets crowded and never drops
+  below the stage's authored curve. Shown as *Tide xN* under the timer. Bosses are not affected.
 - **Random map events:** shrines with temporary blessings, buried treasure to dig up, cannon barrages, volcanic
   eruptions, the Gilded Crab and the Blood Moon.
 - **Dash** with i-frames, **kill combo** with an XP bonus and milestone rewards, and **pickups** (magnet, bomb,
@@ -92,12 +96,14 @@ src/
     projectiles.js          player projectiles, damage zones, enemy shots
     hazards.js              telegraphs, shockwaves, lava pools
     Spawner.js, MapEvents.js  wave director and random events
+    Tide.js                 adaptive difficulty on top of the wave timeline (tuning table at the top)
     upgrades.js, abilities.js, stats.js, achievements.js, Pickup.js, MenuBackdrop.js
   render/                   renderer, camera, texture atlas, sprites and procedural art, lighting, particles, effects
     terrainGL.js            WebGL2 terrain baker (GLSL port of core/noise.js, so visuals match collisions)
     background.js           chunked ground, animated liquids, shoreline wash, props and canopies
     terrain.js, props.js    per-stage ground decor, canopy sprites and standing props
     post.js                 cinematic post-processing overlay (falls back to plain 2D if WebGL2 is missing)
+    fxBudget.js             shared "how busy is the fight" level that combat effects scale down with
     characterArt.js         vector hero art: body, 3/4 faces and expressions, weapon arm, animation poses
     heroSprite.js           in-game cache of baked hero body poses (the weapon arm is drawn live on top)
   ui/                       DOM UI: UI manager, focus navigation (gamepad and keyboard), HUD, widgets, screens/
@@ -114,6 +120,12 @@ prints a JSON report (errors, level, kills, damage per weapon) in the corner. Us
 `char=`, `stage=`, `give=cannon,lightning`, `evo`, `passives`, `start=<seconds>`, `boss=<id>`, `bosshp=<mult>`,
 and `menu&screen=shop|codex|ach|settings|chars|stages`.
 
+Balance testing: `bot=kite` (a kiting stand-in for a competent player; use `speed=6` or lower so it reacts often),
+`afk` or `afkat=<seconds>` (stop moving), `pick=smart` (chase evolutions instead of taking the first card),
+`meta=max` (every Armory upgrade, in memory only), `xp=<n>` (head-start XP with `start=`), `notide` and `norender`.
+The report then carries a 30-second `timeline` (level, HP and lowest HP, damage taken, enemies alive and near
+the captain, Tide multiplier) and the last `hits` taken, which explain a death.
+
 Other development pages: `src/debug/gallery.html` renders every hero and creature large (`scale=`, `bg=`,
 `only=`, `frame=`), and `src/debug/terrain.html?stage=shores&debug` previews a stage's terrain and checks that the
 shader and the collision field agree. Add `nopost` to any game URL to bypass post-processing.
@@ -126,7 +138,11 @@ The game targets 60 fps on integrated GPUs (measured on Intel Iris Xe at 1080p).
   mipmaps of the 1024 px atlas pages every frame, which cost ~3x the frame time.
 - Avoid redrawing complex vector art every frame: the hero body is baked per pose (`heroSprite.js`) and
   everything else is atlas sprites. Don't modify a canvas that was just drawn from (copy-on-write).
-- The particle system trims spawns when the frame rate sags (`ParticleSystem.adapt`).
+- The particle system trims spawns when the frame rate sags (`ParticleSystem.adapt`) and thins them past a soft cap.
+- Late-game builds land hundreds of hits per second. `World.updateFxBudget` turns hits/s, player projectiles and
+  live particles into a 0..1 busy level (`render/fxBudget.js`); per-hit sparks, damage numbers, stains, smoke,
+  lights, screen shake and hit-stop scale down with it, and the player's own glowing effects dim so enemies,
+  terrain and enemy shots (drawn last, unlit) stay readable. Balance code never reads it, since it depends on frame rate.
 - The terrain shader is compiled per stage; one program with all three biomes took D3D11 10-25 s to compile
   on a cold shader cache.
 

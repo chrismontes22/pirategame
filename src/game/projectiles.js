@@ -1,11 +1,26 @@
-import { blit } from '../render/atlas.js';
+import { blit, bake } from '../render/atlas.js';
 import { TAU, angleDiff, clamp, lerp, rand } from '../core/math.js';
 import { glowSprite, getShadowSprite, softCircle } from '../render/glow.js';
 import { crescentSprite, swirlSprite } from '../render/fxSprites.js';
+import { FX } from '../render/fxBudget.js';
 
 // Player-owned projectiles and damage zones. Weapons (game/weapons/*) create these.
 let UID = 1;
 export const nextUid = () => UID++;
+
+// Tempest Blade wind blade: a pale arc with a white core, baked once (the radius is 24 px in the sprite,
+// drawn scaled). Stroking two live arcs per blade cost a lot once dozens of blades were in the air.
+let windArc = null;
+function windSprite() {
+  if (windArc) return windArc;
+  windArc = bake(64, 64, (g) => {
+    g.lineCap = 'round';
+    g.beginPath(); g.arc(32 - 24 * 0.6, 32, 24, -1.1, 1.1);
+    g.strokeStyle = '#c8f0ff'; g.lineWidth = 3.4; g.stroke();
+    g.strokeStyle = '#ffffff'; g.lineWidth = 1.45; g.stroke();
+  });
+  return windArc;
+}
 
 export class Projectile {
   constructor(world, source, o) {
@@ -83,7 +98,7 @@ export class Bullet extends Projectile {
   move(dt) {
     super.move(dt);
     if (this.spin) this.rot += this.spin * dt; else this.rot = Math.atan2(this.vy, this.vx);
-    if (this.trail && Math.random() < 0.38) this.world.particles.spawn({ x: this.x, y: this.y, vx: -this.vx * 0.05, vy: -this.vy * 0.05, type: 'glow', color: this.trail, alpha: 0.6, size: this.radius * 0.55, size2: 0.5, life: 0.22 });
+    if (this.trail && Math.random() < 0.38 * (1 - 0.7 * FX.busy)) this.world.particles.spawn({ x: this.x, y: this.y, vx: -this.vx * 0.05, vy: -this.vy * 0.05, type: 'glow', color: this.trail, alpha: 0.6, size: this.radius * 0.55, size2: 0.5, life: 0.22 });
   }
   expire(byHit) { this.onExpire?.(this, byHit); }
   drawLit(ctx, sprites) {
@@ -93,17 +108,18 @@ export class Bullet extends Projectile {
   }
   drawEmissive(ctx) {
     if (this.style === 'wind') {
-      const a = this.rot, r = this.radius * 1.4;
-      ctx.globalAlpha = Math.min(1, this.life / 0.15) * 0.62;
-      ctx.strokeStyle = '#c8f0ff'; ctx.lineWidth = 4.2; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.arc(this.x - Math.cos(a) * r * 0.6, this.y - Math.sin(a) * r * 0.6, r, a - 1.1, a + 1.1); ctx.stroke();
-      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.8; ctx.stroke();
+      const a = this.rot, k = (this.radius * 1.4) / 24, c = Math.cos(a) * k, s = Math.sin(a) * k;
+      const m = ctx.getTransform();
+      ctx.transform(c, s, -s, c, this.x, this.y);
+      ctx.globalAlpha = Math.min(1, this.life / 0.15) * 0.62 * FX.alpha;
+      blit(ctx, windSprite(), -32, -32, 64, 64);
+      ctx.setTransform(m);
       ctx.globalAlpha = 1;
       return;
     }
     if (this.glow) {
       const s = this.glowSize * 0.8;
-      ctx.globalAlpha = 0.36;
+      ctx.globalAlpha = 0.36 * FX.alpha;
       blit(ctx, glowSprite(this.glow), this.x - s, this.y - s, s * 2, s * 2);
       ctx.globalAlpha = 1;
     }
@@ -139,14 +155,16 @@ export class SlashArc extends Projectile {
   }
   drawEmissive(ctx) {
     const k = this.progress;
-    const alpha = k < 0.15 ? k / 0.15 : k < 0.65 ? 1 : 1 - (k - 0.65) / 0.35;
+    const alpha = (k < 0.15 ? k / 0.15 : k < 0.65 ? 1 : 1 - (k - 0.65) / 0.35) * FX.alpha;
     const spr = crescentSprite(this.color, this.edge, this.thickness);
     const s = this.reach / 60;
     const full = this.span >= TAU - 0.01;
-    const pieces = full ? 3 : 1;
+    // the evolved full-circle spin sits right on top of the captain and the creatures closest to them,
+    // so it is drawn fainter (and with one piece fewer in a busy fight) than a single cutlass arc
+    const pieces = full ? (FX.busy > 0.5 ? 2 : 3) : 1;
     const m = ctx.getTransform();
     ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = alpha * (full ? 0.38 : 0.50);
+    ctx.globalAlpha = alpha * (full ? 0.27 : 0.50);
     for (let i = 0; i < pieces; i++) {
       const center = full ? this.angle + k * TAU * 1.2 * this.dir + (i * TAU) / 3 : this.angle - (this.span / 2) * this.dir + this.dir * this.span * (0.2 + 0.6 * k);
       ctx.setTransform(m);
@@ -183,8 +201,9 @@ export class Lob extends Projectile {
     this.x = lerp(this.sx, this.tx, k); this.y = lerp(this.sy, this.ty, k);
     this.z = Math.sin(k * Math.PI) * this.height;
     this.rot += this.spin * dt;
-    if (this.trail && Math.random() < 0.6) this.world.particles.spawn({ x: this.x, y: this.y - this.z, type: 'glow', color: this.trail, size: 6, size2: 1, life: 0.3 });
-    else if (this.smoke && Math.random() < 0.35) this.world.particles.spawn({ x: this.x, y: this.y - this.z, type: 'smoke', add: false, color: 'rgba(200,200,200,0.35)', size: 4, size2: 9, life: 0.5, drag: 1 });
+    const busy = FX.busy;
+    if (this.trail && Math.random() < 0.6 * (1 - 0.7 * busy)) this.world.particles.spawn({ x: this.x, y: this.y - this.z, type: 'glow', color: this.trail, size: 6, size2: 1, life: 0.3 });
+    else if (this.smoke && Math.random() < 0.35 * (1 - 0.7 * busy)) this.world.particles.spawn({ x: this.x, y: this.y - this.z, type: 'smoke', add: false, color: 'rgba(200,200,200,0.35)', size: 4, size2: 9, life: 0.5, drag: 1 });
     if (this.life <= 0) { this.dead = true; this.onLand?.(this.tx, this.ty, this); }
   }
   drawLit(ctx, sprites) {
@@ -215,7 +234,7 @@ export class Boomerang extends Projectile {
         const r = 30 + (this.orbitR - 30) * Math.min(1, k * 2.2);
         const a = this.phase + this.t * 4.2;
         this.x = p.x + Math.cos(a) * r; this.y = p.y + Math.sin(a) * r;
-        if (Math.random() < 0.3) this.world.particles.spawn({ x: this.x, y: this.y, type: 'glow', color: '#6ad8e0', size: 10, size2: 1, life: 0.35 });
+        if (Math.random() < 0.3 * (1 - 0.7 * FX.busy)) this.world.particles.spawn({ x: this.x, y: this.y, type: 'glow', color: '#6ad8e0', size: 10, size2: 1, life: 0.35 });
         return;
       }
       if (!this.returning) { this.returning = true; }
@@ -289,13 +308,16 @@ export class Zone extends Projectile {
       if (Math.hypot(p.x - this.x, p.y - this.y) < r) p.heal(this.heal * dt, true);
     }
     if (this.kind === 'fire' || this.kind === 'greenfire') {
-      if (Math.random() < 0.26) {
+      if (Math.random() < 0.26 * (1 - 0.75 * FX.busy)) {
         const a = Math.random() * TAU, rr = Math.sqrt(Math.random()) * r;
         this.world.particles.spawn({ x: this.x + Math.cos(a) * rr, y: this.y + Math.sin(a) * rr * 0.7, vy: rand(-60, -30), type: 'glow', color: this.kind === 'fire' ? (Math.random() < 0.5 ? '#ff7a2a' : '#ffd27a') : (Math.random() < 0.5 ? '#5aff6a' : '#d8ff7a'), alpha: 0.62, size: rand(3.5, 6.5), size2: 1, life: rand(0.35, 0.6), drag: 1 });
       }
     }
   }
   collide() {
+    // enemies can only be hit once per tick (0.3 s+) anyway: checking every other frame halves the cost of
+    // dozens of fire pools and trails without changing the damage they deal
+    if ((this.world.frame + this.uid) & 1) return;
     const r = this.radius * this.grow;
     for (const e of this.world.queryEnemies(this.x, this.y, r)) {
       if (e.dead || e.invulnerable || e.spawnT < 0.15) continue;
@@ -328,16 +350,18 @@ export class Zone extends Projectile {
     const fade = Math.min(1, this.life / 0.4);
     if (this.kind === 'fire' || this.kind === 'greenfire') {
       const green = this.kind === 'greenfire';
-      const flick = 0.85 + Math.sin(this.t * 17 + this.seed) * 0.08;
+      const flick = (0.85 + Math.sin(this.t * 17 + this.seed) * 0.08) * FX.alpha;
       ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = 0.26 * fade * flick;
       blit(ctx, glowSprite(green ? '#4aff5a' : '#ff6a1a'), this.x - r * 1.05, this.y - r * 0.85, r * 2.1, r * 1.7);
-      ctx.globalAlpha = 0.22 * fade;
-      blit(ctx, glowSprite(green ? '#e8ff9a' : '#ffd27a'), this.x - r * 0.55, this.y - r * 0.45, r * 1.1, r * 0.9);
+      if (FX.busy < 0.5) {   // hot core: an extra glow per pool, skipped when dozens of pools are burning
+        ctx.globalAlpha = 0.22 * fade * FX.alpha;
+        blit(ctx, glowSprite(green ? '#e8ff9a' : '#ffd27a'), this.x - r * 0.55, this.y - r * 0.45, r * 1.1, r * 0.9);
+      }
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-    } else {
+    } else if (FX.busy < 0.5) {   // faint water sheen; the swirl itself is the readable part
       ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = 0.14 * fade;
+      ctx.globalAlpha = 0.14 * fade * FX.alpha;
       blit(ctx, glowSprite('#5ad8ff'), this.x - r, this.y - r * 0.8, r * 2, r * 1.6);
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     }
@@ -366,7 +390,7 @@ export class ChainBall extends Projectile {
       this.vx = (dx / d) * this.speed; this.vy = (dy / d) * this.speed;
     }
     this.x += this.vx * dt; this.y += this.vy * dt;
-    if (Math.random() < 0.5) this.world.particles.spawn({ x: this.x, y: this.y, type: 'spark', color: this.glow, vx: -this.vx * 0.2, vy: -this.vy * 0.2, size: 3, width: 1.5, life: 0.15 });
+    if (Math.random() < 0.5 * (1 - 0.7 * FX.busy)) this.world.particles.spawn({ x: this.x, y: this.y, type: 'spark', color: this.glow, vx: -this.vx * 0.2, vy: -this.vy * 0.2, size: 3, width: 1.5, life: 0.15 });
   }
   onHit(e) {
     const w = this.world;
@@ -379,7 +403,7 @@ export class ChainBall extends Projectile {
   }
   drawLit(ctx, sprites) { sprites.drawItem(ctx, this.sprite, this.x, this.y, this.scale, this.rot); }
   drawEmissive(ctx) {
-    ctx.globalAlpha = 0.28;
+    ctx.globalAlpha = 0.28 * FX.alpha;
     blit(ctx, glowSprite(this.glow), this.x - 14, this.y - 14, 28, 28);
     ctx.globalAlpha = 1;
   }

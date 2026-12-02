@@ -26,7 +26,7 @@ export class Enemy {
     this.xp = def.xp * (this.elite ? 25 : 1);
     this.mass = this.boss ? 40 : def.heavy ? 4 : 1;
     if (this.elite) this.mass *= 3;
-    this.knockResist = this.boss ? 0.97 : this.elite ? 0.75 : def.heavy ? 0.65 : 0;
+    this.knockResist = Math.max(this.boss ? 0.97 : this.elite ? 0.75 : def.heavy ? 0.65 : 0, opts.knockResist || 0);
     this.flash = 0; this.facing = 1;
     this.hitT = 0; this.hitDx = 0; this.hitDy = 0;
     this.anim = Math.random() * 4;
@@ -101,7 +101,7 @@ export class Enemy {
       if (c.hit) {
         this.slideNx = c.nx; this.slideNy = c.ny; this.slideT = 0.7;
         if (!w.camera.inView(this.x, this.y, 60)) this.stuck += dt * 2; else this.stuck = Math.max(0, this.stuck - dt);
-        if (this.stuck > 6 && !this.boss && !this.noRelocate) { const pos = w.spawner.ringPosition(0, this); this.x = pos.x; this.y = pos.y; this.spawnT = 0.4; this.stuck = 0; }
+        if (this.stuck > 6 && !this.boss && !this.noRelocate) { const pos = w.spawner.ringPosition(0, this); this.x = pos.x; this.y = pos.y; this.spawnT = 0.4; this.stuck = 0; this.bornAt = w.time; }
       } else this.stuck = Math.max(0, this.stuck - dt);
     }
     this.wade = this.flying ? 0 : w.terrain.depth(this.x, this.y);

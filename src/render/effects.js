@@ -2,12 +2,13 @@ import { blit, bake } from './atlas.js';
 import { TAU, rand, pick } from '../core/math.js';
 import { glowSprite, softCircle } from './glow.js';
 import { softRing } from './fxSprites.js';
+import { FX, fxCount } from './fxBudget.js';
 
 // High-level visual effects on top of the particle system, plus effects with their own drawing:
 // lightning, shockwaves, scorch decals, persistent ground stains (blood, ichor, soot) and
 // toppling corpses. Combat feedback lives in impact() and kill(), driven by the creature's
 // material (data/materials.js).
-const STAIN_MAX = 200, STAIN_LIFE = 24;
+const STAIN_MAX = 150, STAIN_LIFE = 24;
 
 const stainCache = new Map();
 function stainSprite(color, v) {
@@ -62,7 +63,7 @@ export class Effects {
    * the creature); mat: material from data/materials.js; wet: standing in water.
    */
   impact(x, y, angle, mat, power = 0.5, crit = false, wet = false) {
-    const P = this.p, k = Math.min(2.2, power) * (crit ? 1.85 : 1.15);
+    const P = this.p, k = Math.min(2.2, power) * (crit ? 1.85 : 1.15) * (1 - 0.5 * FX.busy);
     const dir = angle === undefined ? rand(TAU) : angle;
     // crisp comic impact star-flash + optional crit burst ring
     P.spawn({ x: x + Math.cos(dir) * 3, y: y + Math.sin(dir) * 3, type: 'flash', color: crit ? '#ffe858' : '#ffffff', alpha: 0.78, size: 8 + k * 4.5, size2: 2.5, life: crit ? 0.12 : 0.08, rot: rand(TAU), add: true });
@@ -73,7 +74,7 @@ export class Effects {
     if (mat.spark) P.burst(x, y, 3 + k * 3.5, { type: 'spark', color: ['#ffffff', mat.spark], speedMin: 170, speedMax: 410, life: 0.18, size: 3.5, width: 1.8, drag: 6, angle: dir, spread: 1.7 });
     if (mat.blood) {
       P.burst(x, y, 4 + k * 5.5, { type: 'drop', add: false, color: mat.blood, speedMin: 70, speedMax: 250 + k * 65, angle: dir, spread: 1.4, life: 1.1, size: 1.8, size2: 1.8, drag: 1.5, z: 8, vzMin: 45, vzMax: 165, gz: 620, vr: 0 });
-      if (!wet && (crit || Math.random() < 0.32)) this.stain(x + Math.cos(dir) * rand(6, 16), y + 8 + Math.sin(dir) * rand(4, 10), rand(4, 8) + k * 2.5, mat.stain, 0.58, dir);
+      if (!wet && (crit || Math.random() < 0.32) && Math.random() >= FX.busy * 0.7) this.stain(x + Math.cos(dir) * rand(6, 16), y + 8 + Math.sin(dir) * rand(4, 10), rand(4, 8) + k * 2.5, mat.stain, 0.58, dir);
     }
     if (mat.chips) P.burst(x, y, 2 + k * 3.5, { type: 'chunk', add: false, color: mat.chips, speedMin: 60, speedMax: 220, angle: dir, spread: 1.9, life: 1.0, size: 2.0, size2: 1.8, drag: 1.4, z: 8, vzMin: 70, vzMax: 200, gz: 620 });
     if (mat.dust) P.burst(x, y, 2 + k * 1.4, { type: 'smoke', add: false, color: mat.dust, speedMin: 22, speedMax: 85, angle: dir, spread: 2.2, life: 0.55, size: 5.5, size2: 14, drag: 3.8 });
@@ -87,18 +88,18 @@ export class Effects {
   kill(e, mat, big = false, angle, wet = false) {
     const P = this.p, r = e.radius * (big ? 1.5 : 1.12), x = e.x, y = e.y - 6;
     const dir = angle === undefined ? rand(TAU) : angle;
-    const n = big ? 2.6 : 1.25;
+    const n = fxCount(big ? 2.6 : 1.25);
     // crisp comic kill pop-flash + expanding ring for tactile satisfaction
     P.spawn({ x, y, type: 'flash', color: big ? '#ffe878' : '#fff6de', alpha: 0.75, size: r * (big ? 1.2 : 0.8), size2: r * 0.25, life: big ? 0.14 : 0.08, rot: rand(TAU), add: true });
     P.spawn({ x, y: y + 4, type: 'ring', add: true, color: e.def.undead ? '#58ff8a' : (big ? '#ffd852' : '#ff9878'), size: r * 0.35, size2: r * (big ? 2.6 : 1.75), width: big ? 4 : 2.4, life: big ? 0.36 : 0.22, drag: 0 });
     if (mat.blood) {
       P.burst(x, y, 10 * n, { type: 'drop', add: false, color: mat.blood, speedMin: 55, speedMax: 270 * Math.sqrt(n), angle: dir, spread: 3.6, life: 1.4, size: 2.0, size2: 2.0, drag: 1.4, z: 10, vz: 0, gz: 620, vzMin: 65, vzMax: 210 });
-      if (!wet) this.stain(x + Math.cos(dir) * r * 0.5, y + 12, r * (big ? 1.5 : 1.0), mat.stain, 0.62, dir);
+      if (!wet && (big || Math.random() >= FX.busy * 0.6)) this.stain(x + Math.cos(dir) * r * 0.5, y + 12, r * (big ? 1.5 : 1.0), mat.stain, 0.62, dir);
     }
     if (mat.chips) {
       P.burst(x, y, 7 * n, { type: 'chunk', add: false, color: mat.chips, speedMin: 60, speedMax: 250, angle: dir, spread: 4.4, life: 1.6, size: 2.5, size2: 2.2, drag: 1.2, z: 10, gz: 620, vzMin: 95, vzMax: 260 });
     }
-    if (mat.dust) P.burst(x, y + 6, 6 * n, { type: 'smoke', add: false, color: mat.dust, speedMin: 22, speedMax: 105, life: 0.95, size: r * 0.65, size2: r * 1.55, drag: 2.8 });
+    if (mat.dust) P.burst(x, y + 6, 6 * n * (1 - 0.5 * FX.busy), { type: 'smoke', add: false, color: mat.dust, speedMin: 22, speedMax: 105, life: 0.95, size: r * 0.65, size2: r * 1.55, drag: 2.8 });
     if (e.def.undead) {
       // spectral emerald ectoplasm sparks bursting from shattered skeletons/undead
       P.burst(x, y, 6 * n, { type: 'glow', color: ['#52ff88', '#b8ffd0'], alpha: 0.65, speedMin: 35, speedMax: 145, life: 0.55, size: 4.5, size2: 1, drag: 2.5, vy: -35 });
@@ -137,15 +138,16 @@ export class Effects {
   }
 
   explosion(x, y, radius, palette = ['#ffd27a', '#ff7a2a', '#ff3a1a'], o = {}) {
-    const n = Math.min(40, 10 + radius * 0.25);
+    const n = fxCount(Math.min(40, 10 + radius * 0.25));
     this.p.spawn({ x, y, type: 'flash', color: palette[0], alpha: 0.72, size: radius * 0.52, size2: radius * 0.2, life: 0.09, rot: rand(TAU), add: true });
     this.p.spawn({ x, y, type: 'glow', color: palette[0], alpha: 0.42, size: radius * 0.72, size2: radius * 0.2, life: 0.18 });
     this.p.spawn({ x, y, type: 'ring', add: true, color: palette[1], size: radius * 0.3, size2: radius * 1.15, width: 4.5, life: 0.28, drag: 0 });
     this.p.burst(x, y, n * 0.65, { type: 'glow', color: palette, alpha: 0.50, speedMin: radius * 0.6, speedMax: radius * 3.0, life: 0.35, size: radius * 0.11, size2: 1, drag: 4 });
     this.p.burst(x, y, n * 0.5, { type: 'spark', color: ['#fff3c8', palette[0]], speedMin: radius * 2, speedMax: radius * 6, life: 0.3, size: 4, width: 2, drag: 3 });
     this.p.burst(x, y, n * 0.4, { type: 'chunk', add: false, color: ['#2e2622', '#4a3e36', '#1a1412'], speedMin: radius * 0.8, speedMax: radius * 3, life: 1.2, size: 2, size2: 2, drag: 1, z: 6, vzMin: 120, vzMax: 300, gz: 620 });
-    if (!o.noSmoke) this.p.burst(x, y, n * 0.5, { type: 'smoke', add: false, color: 'rgba(38,32,30,0.6)', speedMin: 20, speedMax: radius * 1.2, life: 1.4, size: radius * 0.25, size2: radius * 0.7, drag: 2.5 });
-    if (!o.noDecal) { this.decal(x, y, radius * 0.6, o.decalColor || 'rgba(26,18,14,0.3)'); this.stain(x, y + 4, radius * 0.55, '#1a1310', 0.55); }
+    // big soft smoke puffs are the costliest particles to draw (overdraw): thin them hardest when busy
+    if (!o.noSmoke) this.p.burst(x, y, n * 0.5 * (1 - 0.6 * FX.busy), { type: 'smoke', add: false, color: 'rgba(38,32,30,0.6)', speedMin: 20, speedMax: radius * 1.2, life: 1.4 * (1 - 0.4 * FX.busy), size: radius * 0.25, size2: radius * 0.7, drag: 2.5 });
+    if (!o.noDecal && Math.random() >= FX.busy * 0.6) { this.decal(x, y, radius * 0.6, o.decalColor || 'rgba(26,18,14,0.3)'); this.stain(x, y + 4, radius * 0.55, '#1a1310', 0.55); }
   }
 
   ring(x, y, radius, color, width = 4, life = 0.35, from = 0.2) {
@@ -169,10 +171,10 @@ export class Effects {
   }
 
   levelUp(x, y) {
-    this.p.spawn({ x, y, type: 'glow', color: '#ffe0a0', size: 150, size2: 10, life: 0.5 });
-    this.ring(x, y, 200, '#ffd890', 5, 0.6);
-    this.ring(x, y, 140, '#fff4e0', 3, 0.45);
-    this.p.burst(x, y, 30, { type: 'glow', color: ['#ffe0a0', '#ffffff', '#ffc070'], speedMin: 100, speedMax: 380, life: 0.8, size: 3.5, size2: 0, drag: 2.5 });
+    this.p.spawn({ x, y, type: 'glow', color: '#ffe0a0', size: 150, size2: 10, life: 0.5, keep: true });
+    this.p.spawn({ x, y, type: 'ring', add: true, color: '#ffd890', size: 40, size2: 200, width: 5, life: 0.6, drag: 0, keep: true });
+    this.p.spawn({ x, y, type: 'ring', add: true, color: '#fff4e0', size: 28, size2: 140, width: 3, life: 0.45, drag: 0, keep: true });
+    this.p.burst(x, y, 30, { type: 'glow', color: ['#ffe0a0', '#ffffff', '#ffc070'], speedMin: 100, speedMax: 380, life: 0.8, size: 3.5, size2: 0, drag: 2.5, keep: true });
   }
 
   dust(x, y, n = 3) {
@@ -278,7 +280,7 @@ export class Effects {
     ctx.globalCompositeOperation = 'lighter';
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     for (const b of this.bolts) {
-      const a = b.life / b.max;
+      const a = (b.life / b.max) * FX.alpha;
       for (const [w, alpha, col] of [[b.width * 2.8, 0.14, b.color], [b.width * 1.4, 0.52, b.color], [b.width * 0.55, 0.88, '#ffffff']]) {
         ctx.globalAlpha = alpha * a;
         ctx.strokeStyle = col; ctx.lineWidth = w;

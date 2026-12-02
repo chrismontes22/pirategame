@@ -21,16 +21,18 @@ export class Spawner {
 
   get minutes() { return this.w.time / 60; }
 
-  /** HP multiplier for regular enemies at the current time. */
+  /** HP multiplier for regular enemies at the current time (the baseline; World.tide adapts on top). */
   hpScale() {
     const m = this.minutes;
-    let s = this.stage.hpMult * (1 + m * 0.11 + Math.max(0, m - 8) * 0.05);
+    // linear early on (the first minutes are tuned by hand), steepening from minute 4 so the late waves
+    // keep up with a maturing build
+    let s = this.stage.hpMult * (1 + m * 0.11 + Math.pow(Math.max(0, m - 4), 1.6) * 0.05);
     if (m > CONFIG.RUN_LENGTH / 60) s *= 1 + (m - CONFIG.RUN_LENGTH / 60) * 0.25; // endless escalation
     if (this.cursed) s *= 1.6;
     return s;
   }
 
-  damageScale() { return this.stage.damageMult * (this.cursed ? 1.3 : 1) * (1 + Math.max(0, this.minutes - 12) * 0.05); }
+  damageScale() { const m = this.minutes; return this.stage.damageMult * (this.cursed ? 1.3 : 1) * (1 + m * 0.025 + Math.max(0, m - 12) * 0.05); }
 
   currentWave() {
     const waves = this.stage.waves;

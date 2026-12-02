@@ -4,6 +4,7 @@ import { glowSprite } from '../../render/glow.js';
 import { auraSprite, ringSprite } from '../../render/fxSprites.js';
 import { Weapon } from './Weapon.js';
 import { Boomerang, Bullet, SlashArc } from '../projectiles.js';
+import { FX } from '../../render/fxBudget.js';
 
 const SLASH_ANGLES = [0, Math.PI, Math.PI / 2, -Math.PI / 2, Math.PI / 4, (-3 * Math.PI) / 4, (3 * Math.PI) / 4, -Math.PI / 4];
 
@@ -95,18 +96,18 @@ export class Lantern extends Weapon {
   drawEmissive(ctx) {
     const p = this.player, r = this.r, [c1, c2] = this.colors;
     ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = 0.24 + this.pulse * 0.24;
+    ctx.globalAlpha = (0.24 + this.pulse * 0.24) * FX.alpha;
     blit(ctx, ringSprite(c1, 4), p.x - r, p.y + 6 - r * 0.82, r * 2, r * 1.64);
     const n = this.def.evolved ? 9 : 6;
     for (let i = 0; i < n; i++) {
       const a = this.t * 1.4 + (i * TAU) / n;
       const rr = r * (0.75 + Math.sin(this.t * 3 + i) * 0.12);
       const x = p.x + Math.cos(a) * rr, y = p.y + 6 + Math.sin(a) * rr * 0.82;
-      ctx.globalAlpha = 0.48;
+      ctx.globalAlpha = 0.48 * FX.alpha;
       blit(ctx, glowSprite(i % 2 ? c2 : c1), x - 7, y - 7, 14, 14);
     }
     if (this.pulse > 0) {
-      ctx.globalAlpha = this.pulse * 0.11;
+      ctx.globalAlpha = this.pulse * 0.11 * FX.alpha;
       blit(ctx, glowSprite(c1), p.x - r, p.y + 6 - r * 0.82, r * 2, r * 1.64);
     }
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';

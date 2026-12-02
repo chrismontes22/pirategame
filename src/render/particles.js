@@ -1,6 +1,7 @@
 import { TAU } from '../core/math.js';
 import { glowSprite, softCircle, blit } from './glow.js';
 import { bake } from './atlas.js';
+import { FX } from './fxBudget.js';
 
 // Small baked shapes per colour (all in the shared atlas so draws batch).
 const shapeCache = new Map();
@@ -42,8 +43,9 @@ const TYPES = { glow: 0, spark: 1, dot: 2, smoke: 3, ring: 4, shard: 5, star: 6,
 // by z, bounce when they land and then lie on the ground (debris, gore, bone chips).
 
 export class ParticleSystem {
-  constructor(max = 2600) {
+  constructor(max = 1600) {
     this.max = max;
+    this.soft = 650;  // above this many live particles new ones are thinned out (see spawn)
     this.pool = [];
     this.active = [];
     this.quality = 1; // 0.5 on low quality
@@ -63,9 +65,12 @@ export class ParticleSystem {
 
   /** Spawns a particle. Returns it (or null when saturated). */
   spawn(o) {
-    const q = this.quality * this.load;
-    if (this.active.length >= this.max * q) return null;
-    if (o.gz) { if (this.gzCount >= this.gzCap * q) return null; this.gzCount++; }
+    const q = this.quality * this.load, n = this.active.length, cap = this.max * q, soft = this.soft * q;
+    if (n >= cap) return null;
+    // past the soft cap, accept fewer and fewer: a crowded fight keeps a steady trickle of fresh effects
+    // instead of filling the pool with long-lived debris and then dropping everything new
+    if (n > soft && !o.keep && Math.random() * (cap - soft) > cap - n) return null;
+    if (o.gz) { if (this.gzCount >= this.gzCap * q * (1 - 0.5 * FX.busy)) return null; this.gzCount++; }
     const p = this.pool.pop() || {};
     p.x = o.x; p.y = o.y;
     p.vx = o.vx || 0; p.vy = o.vy || 0;
@@ -143,6 +148,7 @@ export class ParticleSystem {
     const arr = this.active;
     const l = cam.left - 60, r = cam.right + 60, t = cam.top - 60, b = cam.bottom + 60;
     ctx.globalCompositeOperation = additive ? 'lighter' : 'source-over';
+    const dim = additive ? FX.alpha : 1;   // glowing sparks fade back when the fight gets busy
     const base = ctx.getTransform();
     let turned = false;   // the transform is left rotated after a rotated sprite; reset lazily
     for (let i = 0; i < arr.length; i++) {
@@ -153,7 +159,7 @@ export class ParticleSystem {
       const size = p.size + (p.size2 - p.size) * k;
       const fade = p.type === 3 ? Math.sin(Math.min(1, k * 1.2) * Math.PI) : p.gz ? Math.min(1, (p.life / p.max) * 4) : (k < 0.1 ? k * 10 : 1 - (k - 0.1) / 0.9);
       const py = p.y - p.z;
-      const a = p.alpha * Math.max(0, fade);
+      const a = p.alpha * Math.max(0, fade) * dim;
       if (a <= 0.01 || size <= 0.1) continue;
       ctx.globalAlpha = a;
       const turns = p.type === 1 || p.type === 5 || p.type === 7 || p.type === 9 || (p.type === 8 && !p.landed);

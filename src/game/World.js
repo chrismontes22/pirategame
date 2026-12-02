@@ -25,6 +25,8 @@ import { glowSprite } from '../render/glow.js';
 import { TerrainMap } from './TerrainMap.js';
 import { moveModeOf } from './terrainDefs.js';
 import { materialOf, MATERIALS } from '../data/materials.js';
+import { Tide } from './Tide.js';
+import { FX } from '../render/fxBudget.js';
 
 const COMBO_MILESTONES = [25, 50, 100, 250, 500, 1000, 2000, 5000, 10000];
 
@@ -59,13 +61,16 @@ export class World {
     this.grid = new SpatialHash(80);
     this._sep = [];
 
-    this.particles = new ParticleSystem(2600);
+    this.particles = new ParticleSystem();
     this.particles.setQuality(this.settings.particles);
     this.fx = new Effects(this.particles);
     this.texts = new FloatingText();
     this.texts.enabled = this.settings.damageNumbers;
     this.hazards = new HazardSystem(this);
     this.spawner = new Spawner(this, this.stage, opts);
+    this.tide = new Tide(this);
+    this._hitCount = 0;
+    FX.busy = 0; FX.alpha = 1; FX.hitRate = 0;
     this.events = new MapEvents(this, this.stage);
     const seed = (Math.random() * 1e9) | 0;
     this.terrain = new TerrainMap(this.stage.terrain, seed);
@@ -138,7 +143,8 @@ export class World {
     this.camera.follow(p.x, p.y, dt, p.vx * 0.12, p.vy * 0.12);
     this.camera.update(dt);
 
-    if (!p.dead) { this.spawner.update(sdt); this.events.update(sdt); }
+    if (!p.dead) { this.spawner.update(sdt); this.events.update(sdt); this.tide.update(sdt); }
+    this.updateFxBudget(sdt);
 
     this.grid.clear();
     for (const e of this.enemies) if (!e.dead) this.grid.insert(e);
@@ -213,7 +219,7 @@ export class World {
       }
       if (d2 > despawn2) {
         if (e.isProp) { if (d2 > despawn2 * 2) e.dead = true; }
-        else if (!e.boss && !e.noRelocate) { const pos = this.spawner.ringPosition(0, e); e.x = pos.x; e.y = pos.y; e.spawnT = 0.4; }
+        else if (!e.boss && !e.noRelocate) { const pos = this.spawner.ringPosition(0, e); e.x = pos.x; e.y = pos.y; e.spawnT = 0.4; e.bornAt = this.time; }
         else if (e.noRelocate && d2 > despawn2 * 1.6) e.dead = true;
       }
     }
@@ -270,11 +276,17 @@ export class World {
       const q = this.terrain.findOpen(x, y, def.radius * (def.prop ? 1.4 : 1), mode, 420);
       x = q.x; y = q.y;
     }
+    const regular = !def.prop && !opts.boss, tide = this.tide;
     const e = new Enemy(this, def, x, y, {
-      hpScale: opts.hpScale ?? (def.prop ? 1 : this.spawner.hpScale()),
-      damageScale: this.spawner.damageScale(),
+      hpScale: opts.hpScale ?? (def.prop ? 1 : this.spawner.hpScale() * tide.hpMult),
+      damageScale: this.spawner.damageScale() * (regular ? tide.dmgMult : 1),
       ...opts,
+      speedScale: (opts.speedScale ?? 1) * (regular ? tide.speedMult : 1),
+      knockResist: regular ? tide.knockResist : 0,
     });
+    e.bornAt = this.time;
+    // the Tide reads how long ordinary wave enemies survive (not swarms, splits, elites, crabs or bosses)
+    e.tideSample = regular && !opts.elite && !opts.instant && !opts.lifetime && opts.hpScale === undefined && def.behavior !== 'flee';
     if (opts.noChest) e.dropsChest = false;
     if (def.prop) e.mass = 1000;
     this.enemies.push(e);
@@ -355,30 +367,36 @@ export class World {
     e.hitT = 1; e.hitDx = Math.cos(ang); e.hitDy = Math.sin(ang);
     if (source && source.trackDamage) source.trackDamage(dealt);
     if (!o.noKnock && o.knock && (o.kx || o.ky)) e.knockback(o.kx, o.ky, o.knock * 140);
+    this._hitCount++;
+    // a busy fight thins out the per-hit feedback (numbers, sparks, kicks) so the screen stays readable
+    const busy = FX.busy;
     if (this.texts.enabled && !e.isProp && this.camera.inView(e.x, e.y, 20)) {
       if (crit) {
-        this.texts.add(e.x, e.y - e.radius - 10, Math.round(amount) + '!', { color: '#ffe248', size: 24, pop: 1.0, life: 0.9, outline: 'rgba(10,6,14,0.96)' });
-        this.texts.add(e.x + rand(-10, 10), e.y - e.radius - 30, 'CRIT!', { color: '#ff8a2a', size: 14, pop: 0.8, life: 0.65, vy: -70, outline: 'rgba(10,6,14,0.96)' });
+        if (Math.random() >= busy * 0.6) this.texts.add(e.x, e.y - e.radius - 10, Math.round(amount) + '!', { color: '#ffe248', size: 24, pop: 1.0, life: 0.9, outline: 'rgba(10,6,14,0.96)' });
+        if (busy < 0.35) this.texts.add(e.x + rand(-10, 10), e.y - e.radius - 30, 'CRIT!', { color: '#ff8a2a', size: 14, pop: 0.8, life: 0.65, vy: -70, outline: 'rgba(10,6,14,0.96)' });
         this.game.ui.hud.log?.(`Dealt ${Math.round(amount)} Damage — Critical Hit!`, 'crit');
-      } else {
+      } else if (Math.random() >= busy * 0.85) {
         this.texts.add(e.x, e.y - e.radius - 6, Math.round(amount), { color: o.color || '#fffaf0', size: 16, pop: 0.45, outline: 'rgba(10,6,14,0.95)' });
       }
     }
     const mat = materialOf(e.def), wet = e.wade > 0.3 && !e.flying;
     const power = 0.45 + Math.min(1.4, amount / 40);
     if (!o.quiet) {
-      this.fx.impact(e.x, e.y - e.radius * 0.6, ang, mat, power, crit, wet);
+      if (busy < 0.5 || Math.random() < 1.25 - busy) this.fx.impact(e.x, e.y - e.radius * 0.6, ang, mat, power, crit, wet);
       this.sound(crit ? 'hitCrit' : mat.hit, 'hit', { volume: crit ? 0.85 : 0.68, pan: this.panOf(e.x) });
+      const kick = 1 - busy;
       if (crit && !e.isProp) {
-        this.hitstop(e.boss ? 0.048 : 0.032);
-        this.camera.kick(e.hitDx * 3.5, e.hitDy * 3.5);
-        this.camera.punchZoom(0.015);
-        this.flashLight(e.x, e.y, 85, '#ffe058', 0.10);
+        if (busy < 0.25) {
+          this.hitstop(e.boss ? 0.048 : 0.032);
+          this.camera.punchZoom(0.015);
+          this.flashLight(e.x, e.y, 85, '#ffe058', 0.10);
+        }
+        this.camera.kick(e.hitDx * 3.5 * kick, e.hitDy * 3.5 * kick);
       } else if (!e.isProp) {
-        this.camera.kick(e.hitDx * 1.1, e.hitDy * 1.1);
+        this.camera.kick(e.hitDx * 1.1 * kick, e.hitDy * 1.1 * kick);
       }
     } else {
-      if (Math.random() < 0.45) this.fx.impact(e.x, e.y - e.radius * 0.6, ang, mat, power * 0.75, crit, wet);
+      if (Math.random() < 0.45 * (1 - 0.8 * busy)) this.fx.impact(e.x, e.y - e.radius * 0.6, ang, mat, power * 0.75, crit, wet);
       // still give tactile hit audio on AOE weapons (rate-limited inside AudioEngine)
       if (!e.isProp) this.sound(crit ? 'hitCrit' : mat.hit, 'hit', { volume: crit ? 0.62 : 0.38, pan: this.panOf(e.x) });
     }
@@ -399,6 +417,7 @@ export class World {
     }
     this.stats.kills++;
     this.stats.killsByEnemy[def.id] = (this.stats.killsByEnemy[def.id] || 0) + 1;
+    if (e.tideSample) this.tide.onKill(this.time - e.bornAt);
     if (source) source.kills = (source.kills || 0) + 1;
 
     // combo
@@ -418,13 +437,18 @@ export class World {
     this.fx.kill(e, mat, big, ang, wet);
     this.addCorpse(e, mat, big);
     this.sound(mat.kill, 'enemyDie', { volume: big ? 0.88 : 0.58, pan: this.panOf(e.x) });
-    if (big) {
+    if (e.elite || e.boss) {
       this.audio.play('eliteDie', { volume: 0.88 });
       this.shake(e.boss ? 0.65 : 0.22);
       this.camera.punchZoom(e.boss ? 0.05 : 0.022);
       this.hitstop(e.boss ? 0.12 : 0.07);
       this.game.ui.hud.log?.(`Slain ${e.def.name}!`, 'elite');
-    } else if (def.heavy) this.hitstop(0.03);
+    } else if (def.heavy) {
+      // brutes and golems are common in late waves: a thud, not a full elite-kill freeze every second
+      this.audio.play('eliteDie', { volume: 0.55 });
+      this.weaponShake(0.14);
+      this.hitstop(0.03);
+    }
 
     if (e.xp > 0 && !e.noXp) this.dropGem(e.x, e.y, e.xp * this.stage.xpMult);
     if (!e.boss && !e.elite) this.rollDrop(e.x, e.y);
@@ -502,10 +526,11 @@ export class World {
   /** Area damage + explosion visuals. source may be null for environmental damage. */
   explode(x, y, radius, damage, source, o = {}) {
     const pal = o.palette || ['#fff2b0', '#ffb04a', '#ff5a1a'];
+    const weapon = !!(source && source.def && source !== this.abilitySource);
     this.fx.explosion(x, y, radius, pal, o);
     if (!o.quiet) this.audio.play(o.sound || 'explosion', { volume: o.volume ?? 0.55 });
-    this.shake(o.shake ?? 0.1);
-    this.flashLight(x, y, radius * 1.55, pal[1], 0.18);
+    if (weapon) this.weaponShake(o.shake ?? 0.1); else this.shake(o.shake ?? 0.1);
+    if (!weapon || Math.random() >= FX.busy * 0.6) this.flashLight(x, y, radius * 1.55, pal[1], 0.18);
     const dmg = o.enemyDamage ?? damage;
     for (const e of this.queryEnemies(x, y, radius)) {
       if (e.dead || e.invulnerable) continue;
@@ -524,7 +549,7 @@ export class World {
     this.texts.add(p.x, p.y - 34, '-' + dmg, { color: '#ff5a5a', size: 18, always: true, important: true });
     this.audio.play('playerHurt');
     this.shake(0.28);
-    this.hitstop(0.05);
+    this.hitstop(0.05, true);
     if (src && src.x !== undefined) { const l = Math.hypot(p.x - src.x, p.y - src.y) || 1; this.camera.kick((p.x - src.x) / l * 4, (p.y - src.y) / l * 4); }
     this.hurtOverlay = Math.min(1, this.hurtOverlay + 0.5);
     this.input.rumble(0.55, 0.35, 140);
@@ -626,12 +651,31 @@ export class World {
   // =========================================================================================
   // Utilities
   schedule(delay, fn) { this.timers.push({ t: delay, fn }); }
-  /** Freezes the action briefly so heavy blows land with weight. Small requests are rate-limited. */
-  hitstop(t) {
+  /** Freezes the action briefly so heavy blows land with weight. Small requests (crits, heavy kills)
+   *  only happen in calm moments and are rate-limited: in a busy fight a stream of them reads as stutter. */
+  hitstop(t, important = false) {
     if (this.settings.hitstop === false) return;
-    if (t < 0.06 && this.hitstopCd > 0) return;
+    if (t < 0.06 && !important) {
+      if (this.hitstopCd > 0 || FX.busy > 0.25) return;
+      this.hitstopCd = 0.3;
+    }
     this.hitstopT = Math.max(this.hitstopT, t);
-    this.hitstopCd = 0.14;
+    this.hitstopCd = Math.max(this.hitstopCd, 0.14);
+  }
+  /** Screen shake from the player's own weapons: softened when the fight is busy and capped, so a
+   *  constant stream of explosions doesn't keep the camera trembling. */
+  weaponShake(amount) {
+    const cam = this.camera, cap = 0.3 * cam.shakeScale;
+    if (cam.trauma < cap) cam.trauma = Math.min(cap, cam.trauma + amount * (1 - 0.75 * FX.busy) * cam.shakeScale);
+  }
+  /** Measures how busy the fight is and publishes it (render/fxBudget.js) for effects to scale with. */
+  updateFxBudget(dt) {
+    FX.hitRate += (this._hitCount / dt - FX.hitRate) * (1 - Math.exp(-dt / 0.4));
+    this._hitCount = 0;
+    const load = Math.max((FX.hitRate - 30) / 140, (this.projectiles.length - 50) / 130, (this.particles.active.length - 450) / 650);
+    const target = clamp(load, 0, 1);
+    FX.busy += (target - FX.busy) * (1 - Math.exp(-dt / (target > FX.busy ? 0.25 : 1.5)));
+    FX.alpha = 1 - 0.38 * FX.busy;
   }
   /** Plays name, or fallback when the audio engine doesn't know name. */
   sound(name, fallback, opts) { this.audio.play(this._sounds.has(name) ? name : fallback, opts); }
@@ -651,7 +695,7 @@ export class World {
   }
   setSlowmo(scale, time) { this.slowmo.scale = scale; this.slowmo.time = time; this.timeScale = scale; }
   flash(color, alpha) { if (!this.settings.flashes) alpha *= 0.3; this.flashState.color = color; this.flashState.alpha = Math.max(this.flashState.alpha, alpha); }
-  flashLight(x, y, r, color, life) { if (this.tempLights.length < 60) this.tempLights.push({ x, y, r, color, life, max: life }); }
+  flashLight(x, y, r, color, life) { if (this.tempLights.length < 30) this.tempLights.push({ x, y, r, color, life, max: life }); }
   shake(amount) { this.camera.shake(amount); }
   banner(title, sub = '', style = 'info') { this.game.ui.banner(title, sub, style); }
 
@@ -711,7 +755,6 @@ export class World {
     for (const pr of this.projectiles) if (pr.layer !== 'ground') pr.drawLit(ctx, this.sprites, t);
     for (const w of p.weapons) if (!w.groundLayer) w.drawLit(ctx, this.sprites, t);
     for (const w of this.tempWeapons) w.drawLit(ctx, this.sprites, t);
-    for (const s of this.enemyShots) if (cam.inView(s.x, s.y, 20)) s.draw(ctx, this.sprites);
     this.particles.draw(ctx, cam, false);
     if (!p.dead) p.drawHealthBar(ctx);
     this.weather.drawWorld(ctx, cam);
@@ -729,7 +772,6 @@ export class World {
     ctx.globalCompositeOperation = 'lighter';
     for (const e of actors) if (e !== p && (e.elite || e.boss || e.def.undead || e.ghostly || e.state.telegraphGlow || e.state.armed)) e.drawEmissive(ctx, t);
     for (const pk of this.pickups) if (!pk.dead && cam.inView(pk.x, pk.y, 40)) pk.drawEmissive(ctx);
-    for (const s of this.enemyShots) if (cam.inView(s.x, s.y, 20)) s.drawEmissive(ctx);
     this.events.drawEmissive(ctx);
     ctx.globalCompositeOperation = 'source-over';
     for (const pr of this.projectiles) pr.drawEmissive(ctx, this.sprites, t);
@@ -737,9 +779,15 @@ export class World {
     for (const w of this.tempWeapons) w.drawEmissive(ctx, this.sprites, t);
     this.drawAuras(ctx);
     p.drawEmissive(ctx);
-    this.hazards.drawEmissive(ctx);
     this.particles.draw(ctx, cam, true);
     this.fx.drawEmissive(ctx);
+    // threats last, so shockwaves and enemy shots stay readable through the player's own effects
+    // (shots are drawn after lighting on purpose: unlit, they pop at night too)
+    this.hazards.drawEmissive(ctx);
+    ctx.globalCompositeOperation = 'lighter';
+    for (const s of this.enemyShots) if (cam.inView(s.x, s.y, 20)) s.drawEmissive(ctx);
+    ctx.globalCompositeOperation = 'source-over';
+    for (const s of this.enemyShots) if (cam.inView(s.x, s.y, 20)) s.draw(ctx, this.sprites);
     this.texts.draw(ctx, cam);
 
     // screen space
@@ -762,16 +810,24 @@ export class World {
     this.background.addLights(L, cam, t);
     for (const w of p.weapons) w.addLights(L);
     for (const w of this.tempWeapons) w.addLights(L);
-    for (const pr of this.projectiles) if (pr.light && cam.inView(pr.x, pr.y, 100)) L.add(pr.x, pr.y, pr.light.r, pr.light.color, pr.light.i * 0.75);
+    // the player's attacks light the scene, but a capped number of them: dozens of overlapping lights
+    // wash out the night and the creatures in it
+    let projLights = 0;
+    for (const pr of this.projectiles) {
+      if (!pr.light || !cam.inView(pr.x, pr.y, 100)) continue;
+      if (++projLights > 22) break;
+      L.add(pr.x, pr.y, pr.light.r, pr.light.color, pr.light.i * 0.75 * FX.alpha);
+    }
     let gems = 0;
+    const gemLights = FX.busy > 0.5 ? 36 : 70;
     for (const pk of this.pickups) {
       if (pk.dead || !cam.inView(pk.x, pk.y, 40)) continue;
       if (pk.type === 'chest' || pk.type === 'chestGold') L.add(pk.x, pk.y, 160, '#ffd24a', 0.8);
-      else if (gems++ < 70) L.add(pk.x, pk.y, 34, pk.glowColor || '#ffffff', 0.5);
+      else if (gems++ < gemLights) L.add(pk.x, pk.y, 34, pk.glowColor || '#ffffff', 0.5);
     }
     for (const s of this.enemyShots) if (cam.inView(s.x, s.y, 30)) L.add(s.x, s.y, 50, s.glow, 0.6);
     for (const e of this.enemies) if ((e.elite || e.boss) && !e.dead && cam.inView(e.x, e.y, 100)) L.add(e.x, e.y, e.radius * 5, e.boss ? '#ff6a6a' : '#ffd24a', 0.6);
-    for (const l of this.tempLights) L.add(l.x, l.y, l.r, l.color, (l.life / l.max) * 0.72);
+    for (const l of this.tempLights) L.add(l.x, l.y, l.r, l.color, (l.life / l.max) * 0.72 * (1 - 0.4 * FX.busy));
     for (const a of this.auras) L.add(p.x, p.y, a.radius * 2, a.color, 0.7);
     this.events.addLights(L);
     this.hazards.addLights(L);

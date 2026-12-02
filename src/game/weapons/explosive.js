@@ -1,6 +1,7 @@
 import { TAU, rand } from '../../core/math.js';
 import { Weapon } from './Weapon.js';
 import { Lob, Zone } from '../projectiles.js';
+import { fxCount } from '../../render/fxBudget.js';
 
 const FIRE = ['#fff2b0', '#ffb04a', '#ff5a1a'];
 
@@ -21,7 +22,7 @@ export class Cannon extends Weapon {
       const big = w.strongestEnemyInView();
       if (big) this.schedule(0.25, () => this.lob(big.x, big.y, s, 'shell', 100 * s.area, s.damage * 2.4, 0.8, 1.6));
       w.audio.play('cannon', { volume: 0.9 });
-      w.shake(0.12);
+      w.weaponShake(0.12);
       return;
     }
     const targets = w.randomEnemiesInView(s.amount, 560);
@@ -38,7 +39,7 @@ export class Cannon extends Weapon {
       x: p.x, y: p.y - 10, tx, ty, flight: flight / Math.sqrt(s.speed), height: 110, sprite, scale, spin: 6,
       onLand: (x, y) => w.explode(x, y, radius, damage, this, { palette: FIRE, knock: s.knockback, shake: 0.08 + radius / 900, sound: 'explosion', volume: 0.55 }),
     }));
-    w.particles.burst(p.x, p.y - 10, 4, { type: 'smoke', add: false, color: 'rgba(220,220,220,0.5)', speedMin: 20, speedMax: 70, life: 0.6, size: 6, size2: 14 });
+    w.particles.burst(p.x, p.y - 10, fxCount(4), { type: 'smoke', add: false, color: 'rgba(220,220,220,0.5)', speedMin: 20, speedMax: 70, life: 0.6, size: 6, size2: 14 });
   }
 }
 
@@ -65,7 +66,7 @@ export class RumBomb extends Weapon {
   land(x, y, dirA, s) {
     const w = this.world, evo = this.def.evolved;
     w.audio.play('fire', { volume: 0.7 });
-    w.particles.burst(x, y, 10, { type: 'shard', add: false, color: evo ? ['#4aa85a', '#9affb0'] : ['#a8703a', '#ffd8a0'], speedMin: 60, speedMax: 200, life: 0.4, size: 2.5, drag: 5 });
+    w.particles.burst(x, y, fxCount(10), { type: 'shard', add: false, color: evo ? ['#4aa85a', '#9affb0'] : ['#a8703a', '#ffd8a0'], speedMin: 60, speedMax: 200, life: 0.4, size: 2.5, drag: 5 });
     const pools = evo ? 3 : 1;
     for (let k = 0; k < pools; k++) {
       const off = evo ? (k - 1) * 58 * s.area : 0;
