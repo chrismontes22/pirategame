@@ -151,6 +151,13 @@ The game targets 60 fps on integrated GPUs (measured on Intel Iris Xe at 1080p).
   terrain and enemy shots (drawn last, unlit) stay readable. Balance code never reads it, since it depends on frame rate.
 - The terrain shader is compiled per stage; one program with all three biomes took D3D11 10-25 s to compile
   on a cold shader cache.
+- Post-processing copies the 2D canvas into a WebGL texture every frame. Chromium does that on the GPU (~0.5 ms),
+  but Firefox reads the whole frame back to the CPU first: ~25 ms a frame at Retina size, which held the game at
+  ~30 fps on an M3 Pro. `PostFX` times the copy for a few frames after startup and every resize; when it is slow,
+  the plain canvas is shown with a CSS colour grade approximating the stage grade instead (Settings shows
+  post-processing as *Lite*). The CSS filter costs nothing measurable in Firefox.
+- While a menu is open over a run (pause, level-up, chest, results) the frozen world is drawn once instead of
+  every frame (`Game.loop`); redrawing it also made the overlay's `backdrop-filter` blur recompute every frame.
 
 The terrain shader needs WebGL2 (every current desktop browser); without it the game falls back to a simpler
 CPU-painted ground and no post-processing. *Settings → Video* can turn off post-processing and hit-stop.

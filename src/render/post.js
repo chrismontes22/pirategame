@@ -3,6 +3,14 @@
 // tone curve, restrained saturation, split toning, film grain and (when hurt) a little chromatic
 // fringing. Input events still reach #game (the overlay ignores the pointer). If WebGL2 is not
 // available the overlay hides itself and the plain 2D canvas shows through.
+//
+// Chromium copies the 2D canvas into the texture on the GPU, but Firefox (and possibly other browsers)
+// reads the whole frame back to the CPU first: ~25 ms a frame for a Retina-sized canvas, which drops
+// the game to ~30 fps. So the copy is timed for a few frames after startup and after every resize; if
+// it is slow, `slow` is set and the renderer shows the plain canvas with a CSS colour grade instead.
+const PROBE_SKIP = 8;        // frames ignored after a (re)size: first uploads allocate and warm up
+const PROBE_FRAMES = 12;     // frames timed; their median decides
+const SLOW_UPLOAD_MS = 6;    // Chromium: ~0.5 ms. Firefox: 10-35 ms depending on canvas size
 const VS = `#version 300 es
 out vec2 vUv;
 void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); vUv = p; gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
@@ -71,6 +79,9 @@ export class PostFX {
     this.enabled = false;
     this.grade = GRADES.shores;
     this.aberr = 0;
+    this.slow = false;       // the canvas copy is too slow in this browser (see top of file)
+    this._probe = [];
+    this._probeSkip = PROBE_SKIP;
     try { this._init(); this.enabled = true; } catch (err) {
       console.warn('post-processing unavailable:', err.message || err);
       if (this.canvas) this.canvas.style.display = 'none';
@@ -112,6 +123,27 @@ export class PostFX {
 
   setGrade(id) { this.grade = GRADES[id] || GRADES.shores; }
 
+  /** CSS filter approximating the current grade, for the plain canvas when the full chain is too slow. */
+  cssGrade() {
+    const G = this.grade;
+    if (G._css) return G._css;
+    // exposure is a plain multiply; the shader's S-curve is about 1 + 0.5 * contrast steep at mid-grey,
+    // a linear CSS contrast() clips the ends sooner, so it gets a little less
+    return (G._css = `brightness(${G.exposure}) saturate(${G.sat}) contrast(${(1 + G.contrast * 0.35).toFixed(3)})`);
+  }
+
+  _timeUpload(ms) {
+    if (this._probeSkip > 0) { this._probeSkip--; return; }
+    if (this._probe.length >= PROBE_FRAMES) return;
+    this._probe.push(ms);
+    if (this._probe.length < PROBE_FRAMES) return;
+    const s = [...this._probe].sort((a, b) => a - b), med = s[s.length >> 1];
+    if (med > SLOW_UPLOAD_MS) {
+      this.slow = true;
+      console.info(`post-processing: copying the canvas takes ${med.toFixed(1)} ms a frame in this browser; using the lightweight colour grade instead`);
+    }
+  }
+
   /** Presents the 2D canvas through the post chain. t: seconds (grain animation). */
   render(t) {
     if (!this.enabled) return;
@@ -123,8 +155,11 @@ export class PostFX {
       if (this._srcW) { gl.deleteTexture(this.tSrc); this.tSrc = this._tex(); gl.bindTexture(gl.TEXTURE_2D, this.tSrc); }
       gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h);
       this._srcW = w; this._srcH = h;
+      this._probe.length = 0; this._probeSkip = PROBE_SKIP;   // the copy cost depends on the canvas size
     }
+    const t0 = performance.now();
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, src);
+    this._timeUpload(performance.now() - t0);
     const [A, B] = this.rt;
     // bright pass, quarter resolution
     gl.bindFramebuffer(gl.FRAMEBUFFER, A.f); gl.viewport(0, 0, A.w, A.h);

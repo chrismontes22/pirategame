@@ -20,7 +20,7 @@ export class Game {
     this.renderer = new Renderer(this.canvas);
     this.lighting = new Lighting(0.35);
     this.lighting.resize(this.renderer.cssW, this.renderer.cssH);
-    this.renderer.onResize((w, h) => this.lighting.resize(w, h));
+    this.renderer.onResize((w, h) => { this.lighting.resize(w, h); this._frozenDrawn = null; });
     this.input = new Input(this.canvas);
     this.audio = new AudioEngine();
     this.save = new SaveManager();
@@ -55,6 +55,7 @@ export class Game {
     this.input.settings.mouseMove = s.mouseMove;
     this.input.settings.vibration = s.vibration;
     if (this.world) { this.world.texts.enabled = s.damageNumbers; this.world.particles.setQuality(s.particles); }
+    this._frozenDrawn = null;   // a paused run is redrawn with the new settings
   }
 
   loop(now) {
@@ -85,9 +86,20 @@ export class Game {
         }
       } else this.acc = 0;
       if (w && this.state === 'playing') w.particles.adapt(this.fps, Math.min(60, this.fpsPeak));
-      if (this.world) this.world.render(this.renderer);
-      else this.backdrop.render(dt);
-      this.renderer.present(now / 1000);
+      if (this.world) {
+        // While a menu is open over a run (pause, level-up, chest, results) the world is frozen. Redrawing it
+        // every frame only burns GPU time, and the overlay's blurred backdrop (#ui.overlay) then has to be
+        // recomputed every frame too (Firefox: 120 -> ~90 fps). Draw it once; resizes and settings redraw it.
+        const frozen = this.state !== 'playing';
+        if (!frozen || this._frozenDrawn !== this.world) {
+          this.world.render(this.renderer);
+          this.renderer.present(now / 1000);
+          this._frozenDrawn = frozen ? this.world : null;
+        }
+      } else {
+        this.backdrop.render(dt);
+        this.renderer.present(now / 1000);
+      }
       this.ui.update(dt);
     } catch (err) {
       console.error(err);

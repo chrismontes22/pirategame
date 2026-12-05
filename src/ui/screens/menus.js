@@ -176,7 +176,8 @@ export function settingsScreen(ui, onBack) {
         cycle('Particles', [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], s.particles, (v) => { s.particles = v; apply(); }),
         toggle('Damage Numbers', s.damageNumbers, (v) => { s.damageNumbers = v; apply(); }),
         toggle('Screen Flashes', s.flashes, (v) => { s.flashes = v; apply(); }),
-        toggle('Cinematic Post-processing', s.postFx !== false, (v) => { s.postFx = v; apply(); }),
+        // 'Lite': this browser can't feed the full chain fast enough, a CSS colour grade stands in (render/post.js)
+        toggle('Cinematic Post-processing', s.postFx !== false, (v) => { s.postFx = v; apply(); }, g.renderer.post.slow ? { labels: ['Off', 'Lite'] } : {}),
         toggle('Hit-stop on Heavy Blows', s.hitstop !== false, (v) => { s.hitstop = v; apply(); }),
         toggle('Show FPS', s.showFps, (v) => { s.showFps = v; apply(); }),
         button('Toggle Fullscreen', fullscreen)),

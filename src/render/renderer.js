@@ -42,9 +42,14 @@ export class Renderer {
 
   /** Shows the frame through the post-processing chain (or leaves the plain 2D canvas). */
   present(t) {
-    const on = this.postOn && this.post.enabled;
-    if (on !== this._postShown) { this.post.setVisible(on); this._postShown = on; }
-    if (on) this.post.render(t);
+    const post = this.post, want = this.postOn && post.enabled;
+    const on = want && !post.slow;
+    if (on !== this._postShown) { post.setVisible(on); this._postShown = on; }
+    if (on) post.render(t);
+    // the browser can't feed the post chain fast enough (post.js): grade the plain canvas with a
+    // CSS filter instead, which the compositor applies on the GPU for next to nothing
+    const css = want && post.slow ? post.cssGrade() : '';
+    if (css !== this._cssFilter) { this.canvas.style.filter = css; this._cssFilter = css; }
   }
 
   clear(color = '#0b1420') {
